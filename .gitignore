@@ -1,12 +1,25 @@
-# Never commit secrets
+# Dependencies
+node_modules/
+.vercel/
+tools/tailwindcss
+
+# Environment & Secrets (Never commit)
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+credentials.json
+firebase-service-account.json
 
-# Tooling
-node_modules/
-.vercel/
-tools/tailwindcss
+# OS Files
 .DS_Store
+Thumbs.db
+
+# Logs & Temporary
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+dist/
+build/
