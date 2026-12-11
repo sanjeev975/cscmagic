@@ -25,7 +25,26 @@
   <!-- Compiled Tailwind + app styles (no runtime CDN compiler) -->
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ========================================================================= -->
+  <!-- TOP GLOBAL HEADER                                                         -->
+  <!-- ========================================================================= -->
+  <nav class="glass-nav sticky top-0 z-50 bg-white/70 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2 font-bold text-xl text-slate-900">
+        <div class="w-8 h-8 bg-indigo-600 rounded-lg text-white flex items-center justify-center text-xs">CM</div>
+        CSCMagic
+      </a>
+      <div class="hidden md:flex gap-6 text-sm font-medium text-slate-600">
+        <a href="/" class="hover:text-indigo-600">Home</a>
+        <a href="contact.html" class="hover:text-indigo-600">Support</a>
+      </div>
+      <div id="authNavContainer">
+        <a href="login.html" class="bg-indigo-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">Client Portal</a>
+      </div>
+    </div>
+  </nav>
 
   <!-- Fallback Alert if CDNs fail -->
   <div id="cdn-warning-banner" class="hidden bg-amber-500 text-white text-xs font-medium px-4 py-2 text-center">
@@ -34,16 +53,12 @@
 
   <!-- Persistent Print Safety Alert Banner -->
   <aside class="bg-indigo-950 text-indigo-100 px-4 py-2.5 text-xs border-b border-indigo-900 flex items-center justify-between gap-4">
-    <a href="/" class="inline-flex items-center gap-1 text-indigo-200 hover:text-white font-semibold whitespace-nowrap shrink-0 underline underline-offset-2">&larr; Home</a>
     <div class="flex items-center gap-2.5 mx-auto max-w-5xl">
       <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shrink-0">!</span>
       <p class="leading-snug">
         <strong class="text-white font-semibold">Print Safety Rule:</strong> Print at <strong class="text-amber-300 underline underline-offset-2">100% / Actual Size</strong>. Do NOT select "Fit to Page", "Scale to Fit", or "Borderless Stretch".
       </p>
     </div>
-    <button type="button" id="btn-banner-guide" class="hidden lg:inline-flex text-indigo-300 hover:text-white underline text-xs whitespace-nowrap shrink-0">
-      Read calibration instructions
-    </button>
   </aside>
 
   <!-- Main Application Workspace -->
