@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Precision Studio &bull; Automated Enterprise Vault</title>
+  
+  <!-- Vercel Web Analytics -->
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Firebase SDKs (Compat version for pure single-file client web app) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+  <!-- pdf-lib for pure client-side PDF manipulation -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <!-- PDF.js for canvas rendering & preview -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+
+  <style>
+    /* Custom refined scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .dimmed-mask {
+      background-color: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(1px);
+    }
+    .crop-selected-region {
+      box-shadow: 0 0 0 2px #6366f1, inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+      background-color: rgba(99, 102, 241, 0.08);
+    }
+    .resize-handle {
+      position: absolute;
+      left: 0; right: 0;
+      height: 14px;
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      user-select: none;
+      touch-action: none;
+    }
+    .resize-pill {
+      background-color: #6366f1;
+      border: 2px solid #ffffff;
+      height: 9px;
+      width: 48px;
+      border-radius: 9999px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      transition: all 0.15s ease;
+    }
+    .resize-handle:hover .resize-pill,
+    .resize-handle.active-drag .resize-pill {
+      transform: scaleY(1.3) scaleX(1.1);
+      background-color: #818cf8;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.9);
+    }
+    .drag-region-body {
+      cursor: grab;
+      touch-action: none;
+    }
+    .drag-region-body:active {
+      cursor: grabbing;
+    }
+    .plan-card.active-plan {
+      border-color: #6366f1;
+      background-color: rgba(99, 102, 241, 0.12);
+      box-shadow: 0 0 0 1px #6366f1, 0 10px 25px -5px rgba(99, 102, 241, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- ========================================================================= -->
+  <!-- TOP GLOBAL HEADER                                                         -->
+  <!-- ========================================================================= -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 px-4 lg:px-8 py-3 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+        <i class="fa-solid fa-layer-group text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+          PDF Precision Studio
+          <span id="headerPlanBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+            Checking Status...
+          </span>
+        </h1>
+        <p class="text-xs text-slate-400 hidden sm:block">Automated Cloud Auth &bull; 100% Private Client-Side Processing</p>
+      </div>
+    </div>
+
+    <!-- Quick User / Admin Controls -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <a href="/" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl border border-slate-700 transition flex items-center gap-1.5 font-medium" title="Back to Home">
+        <i class="fa-solid fa-house text-[11px]"></i>
+        <span>Home</span>
+      </a>
+      <!-- Admin Portal Trigger Button (Shown when admin logs in) -->
+      <button id="openAdminPortalBtn" class="hidden text-xs bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 px-3 py-1.5 rounded-xl border border-indigo-500/40 transition flex items-center gap-1.5 font-semibold">
+        <i class="fa-solid fa-shield-halved text-brand-400"></i>
+        <span>Admin Panel</span>
+      </button>
+
+      <!-- Pricing Plans Button -->
+      <button id="openPricingBtn" class="text-xs bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 text-amber-300 px-3 py-1.5 rounded-xl border border-amber-500/30 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-crown text-amber-400"></i>
+        <span class="font-semibold">Plans</span>
+      </button>
+
+      <!-- User Account / Log In State -->
+      <div id="authContainer">
+        <!-- Log In Button (Shown when guest) -->
+        <button id="headerLoginBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl border border-slate-700 transition flex items-center gap-1.5 font-medium">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+          <span>Log In</span>
+        </button>
+
+        <!-- User Profile Pill (Shown when signed in) -->
+        <div id="userProfilePill" class="hidden items-center gap-2 bg-slate-800/80 border border-slate-700/80 rounded-xl px-2.5 py-1">
+          <div class="w-6 h-6 rounded-lg bg-indigo-600/30 text-indigo-300 flex items-center justify-center text-[10px] font-bold">
+            <i class="fa-solid fa-user"></i>
+          </div>
+          <span id="userEmailDisplay" class="text-xs text-slate-300 font-mono max-w-[130px] truncate">user@email.com</span>
+          <button id="headerLogoutBtn" class="text-slate-400 hover:text-rose-400 text-xs ml-1 transition" title="Log Out">
+            <i class="fa-solid fa-power-off"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN WORKSPACE                                                            -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 flex flex-col overflow-hidden max-w-7xl w-full mx-auto p-3 sm:p-5">
+    
+    <!-- TRIAL / EXPIRATION NOTICE BANNER -->
+    <div id="statusNoticeBanner" class="hidden mb-3 text-xs p-3 rounded-2xl flex items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-2">
+        <i id="statusNoticeIcon" class="fa-solid fa-circle-info"></i>
+        <span id="statusNoticeText" class="font-medium">Notice message here</span>
+      </div>
+      <button id="statusNoticeActionBtn" class="text-[11px] font-bold px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 transition whitespace-nowrap">
+        Upgrade Now
+      </button>
+    </div>
+
+    <!-- UPLOAD HERO STATE -->
+    <section id="uploadSection" class="flex-1 flex flex-col justify-center items-center py-10">
+      <div id="dropZone" class="w-full max-w-2xl bg-slate-900/50 hover:bg-slate-900/90 border-2 border-dashed border-slate-700 hover:border-brand-500 rounded-3xl p-8 sm:p-14 text-center cursor-pointer transition-all duration-300 shadow-2xl relative group">
+        <input type="file" id="fileInput" accept="application/pdf" class="hidden">
+        
+        <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-brand-400 group-hover:scale-110 group-hover:bg-brand-500 group-hover:text-white transition duration-300 shadow-inner">
+          <i class="fa-solid fa-file-arrow-up text-3xl"></i>
+        </div>
+
+        <h2 class="text-2xl font-bold text-white mb-2">Drag & Drop your PDF here</h2>
+        <p class="text-slate-400 text-sm max-w-md mx-auto mb-6 leading-relaxed">
+          100% Client-Side. Adjust section boundaries directly on the interactive preview and download your cropped document. Password-protected PDFs supported.
+        </p>
+
+        <button type="button" class="px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-semibold shadow-lg shadow-indigo-600/30 transition inline-flex items-center gap-2">
+          <i class="fa-regular fa-folder-open"></i> Browse PDF Files
+        </button>
+      </div>
+    </section>
+
+    <!-- ACTIVE EDITING WORKSPACE -->
+    <div id="workspaceSection" class="hidden flex-1 flex flex-col lg:flex-row gap-5 h-[calc(100vh-6.2rem)] overflow-hidden">
+      
+      <!-- LEFT: CANVAS PREVIEW -->
+      <section class="flex-1 flex flex-col bg-slate-900/60 rounded-2xl border border-slate-800 overflow-hidden shadow-xl min-w-0">
+        <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center space-x-1.5">
+            <button id="prevPageBtn" class="p-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 transition">
+              <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <span class="font-medium text-slate-300 text-xs px-2">
+              Page <span id="currentPageNum" class="text-white font-bold">1</span> / <span id="totalPagesNum">1</span>
+            </span>
+            <button id="nextPageBtn" class="p-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 transition">
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center space-x-1">
+            <button id="zoomOutBtn" class="p-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">
+              <i class="fa-solid fa-magnifying-glass-minus text-xs"></i>
+            </button>
+            <span id="zoomLevelText" class="font-mono text-slate-400 min-w-[45px] text-center text-xs">100%</span>
+            <button id="zoomInBtn" class="p-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">
+              <i class="fa-solid fa-magnifying-glass-plus text-xs"></i>
+            </button>
+            <button id="zoomFitBtn" class="p-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">
+              <i class="fa-solid fa-expand text-xs"></i>
+            </button>
+          </div>
+
+          <button id="resetBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700">
+            <i class="fa-solid fa-arrow-rotate-left mr-1"></i> New PDF
+          </button>
+        </div>
+
+        <div id="previewScrollArea" class="flex-1 overflow-auto bg-slate-950 p-4 sm:p-6 flex justify-center items-start relative select-none">
+          <div id="canvasWrapper" class="relative shadow-2xl transition-transform duration-100 inline-block select-none">
+            <canvas id="pdfCanvas" class="block bg-white rounded-sm"></canvas>
+
+            <div id="cropOverlaySystem" class="absolute inset-0 pointer-events-none">
+              <div id="topDimmedMask" class="absolute top-0 left-0 right-0 dimmed-mask pointer-events-auto"></div>
+              <div id="topHandle" class="resize-handle pointer-events-auto">
+                <div class="resize-pill flex items-center justify-center"><div class="w-2 h-0.5 bg-slate-700/60 rounded"></div></div>
+              </div>
+              <div id="activeCropBox" class="absolute left-0 right-0 crop-selected-region pointer-events-auto drag-region-body flex flex-col justify-between p-2">
+                <div class="flex items-center justify-between pointer-events-none">
+                  <span id="cropBoxBadge" class="bg-brand-600 text-white font-mono text-[10px] font-bold px-2 py-0.5 rounded shadow">Section 3 (Active)</span>
+                  <span id="cropHeightDimension" class="bg-slate-900/80 text-brand-300 border border-brand-500/40 text-[10px] font-mono px-1.5 py-0.5 rounded shadow">33.3%</span>
+                </div>
+              </div>
+              <div id="bottomHandle" class="resize-handle pointer-events-auto">
+                <div class="resize-pill flex items-center justify-center"><div class="w-2 h-0.5 bg-slate-700/60 rounded"></div></div>
+              </div>
+              <div id="bottomDimmedMask" class="absolute bottom-0 left-0 right-0 dimmed-mask pointer-events-auto"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: PRECISION CONTROLS & EXPORT -->
+      <aside class="w-full lg:w-96 flex flex-col bg-slate-900/80 rounded-2xl border border-slate-800 p-4 sm:p-5 overflow-y-auto space-y-4 shadow-xl shrink-0">
+        <div>
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 mb-2">
+            <i class="fa-solid fa-scissors text-brand-400"></i> Section Presets
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-sec-btn="1" class="preset-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-700 bg-slate-950/60 hover:bg-slate-800 text-xs">Sec 1 (Top)</button>
+            <button type="button" data-sec-btn="2" class="preset-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-700 bg-slate-950/60 hover:bg-slate-800 text-xs">Sec 2 (Mid)</button>
+            <button type="button" data-sec-btn="3" class="preset-btn active flex flex-col items-center justify-center p-2 rounded-xl border-2 border-brand-500 bg-brand-500/15 text-xs text-brand-300 font-bold">Sec 3 (Bottom)</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/60 rounded-xl p-3 border border-slate-800 space-y-2">
+          <span class="text-xs font-semibold text-slate-200">Bounds Precision (%)</span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <span class="text-[10px] text-slate-400">Start Top:</span>
+              <input id="inputStartY" type="number" step="0.5" min="0" max="95" class="w-full bg-slate-900 text-white font-mono px-2 py-1 rounded border border-slate-700 text-xs mt-0.5">
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400">End Bottom:</span>
+              <input id="inputEndY" type="number" step="0.5" min="5" max="100" class="w-full bg-slate-900 text-white font-mono px-2 py-1 rounded border border-slate-700 text-xs mt-0.5">
+            </div>
+          </div>
+          <button id="setAsDefaultBtn" type="button" class="w-full mt-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-indigo-500/40 text-brand-300 rounded text-xs">
+            Set as Default Preset
+          </button>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 block">Output Format</label>
+          <div class="space-y-1.5 text-xs">
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-slate-950/60 border border-slate-800 cursor-pointer">
+              <input type="radio" name="outputFormat" value="cropbox_only" checked class="accent-brand-500">
+              <span>Crop to Content Only (Tight Fit)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-slate-950/60 border border-slate-800 cursor-pointer">
+              <input type="radio" name="outputFormat" value="preserve_page_white" class="accent-brand-500">
+              <span>Preserve Page (Clean White Margins)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 mt-auto">
+          <button id="downloadPdfBtn" class="w-full py-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 text-white font-bold rounded-xl shadow-lg flex items-center justify-center gap-2">
+            <i class="fa-solid fa-file-arrow-down"></i>
+            <span>Crop & Download PDF</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PDF PASSWORD PROMPT (PASSWORD-PROTECTED DOCUMENTS)                 -->
+  <!-- ========================================================================= -->
+  <div id="pdfPasswordModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl relative">
+      <button id="closePdfPasswordModalBtn" class="absolute top-5 right-5 text-slate-400 hover:text-white p-2">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl shadow-lg shadow-amber-500/10">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <h3 class="text-xl font-bold text-white">Document is Password Protected</h3>
+        <p class="text-xs text-slate-400 mt-1">This PDF is encrypted. Enter the document password to open and crop it locally.</p>
+      </div>
+
+      <form id="pdfPasswordForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Document Password</label>
+          <div class="relative">
+            <input type="password" id="pdfPasswordInput" required class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 text-white text-xs rounded-xl p-3 pr-10 outline-none transition" placeholder="Enter password...">
+            <button type="button" id="togglePdfPasswordVisibilityBtn" class="absolute right-3 top-3 text-slate-400 hover:text-white text-xs">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="pdfPasswordErrorMessage" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 p-2.5 rounded-xl flex items-center gap-2">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="pdfPasswordErrorText">Incorrect password. Please try again.</span>
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button type="button" id="cancelPdfPasswordBtn" class="w-1/2 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-xs transition">
+            Cancel
+          </button>
+          <button type="submit" id="submitPdfPasswordBtn" class="w-1/2 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2">
+            <span>Unlock PDF</span>
+            <i class="fa-solid fa-unlock text-xs"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: AUTHENTICATION (SIGN UP & SIGN IN)                                 -->
+  <!-- ========================================================================= -->
+  <div id="authModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl relative">
+      <button id="closeAuthModalBtn" class="absolute top-5 right-5 text-slate-400 hover:text-white p-2">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 text-white flex items-center justify-center text-xl shadow-lg shadow-indigo-600/30">
+          <i class="fa-solid fa-user-lock"></i>
+        </div>
+        <h3 id="authModalTitle" class="text-xl font-bold text-white">Sign In to PDF Studio</h3>
+        <p id="authModalSubtitle" class="text-xs text-slate-400 mt-1">Access your unlimited workstation license or continue free trial.</p>
+      </div>
+
+      <form id="authForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Email Address</label>
+          <input type="email" id="authEmail" required class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 text-white text-xs rounded-xl p-3 outline-none transition" placeholder="name@domain.com">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+          <input type="password" id="authPassword" required minlength="6" class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 text-white text-xs rounded-xl p-3 outline-none transition" placeholder="••••••••">
+        </div>
+
+        <div id="authErrorMessage" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 p-2.5 rounded-xl flex items-center gap-2">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="authErrorText">Invalid credentials</span>
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="w-full py-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-indigo-600/20">
+          Sign In
+        </button>
+
+        <div class="text-center pt-2">
+          <button type="button" id="toggleAuthModeBtn" class="text-xs text-brand-400 hover:text-brand-300 transition">
+            Don't have an account? Sign Up Free
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: MASTER ADMIN DASHBOARD                                             -->
+  <!-- ========================================================================= -->
+  <div id="adminPortalModal" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 hidden flex flex-col p-4 sm:p-8 overflow-y-auto">
+    <div class="max-w-6xl w-full mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-7 shadow-2xl flex-1 flex flex-col my-auto">
+      
+      <!-- Admin Header -->
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-brand-400 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg sm:text-xl font-bold text-white">Master Admin Control Panel</h2>
+              <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold border border-emerald-500/30">Live Firestore Sync</span>
+            </div>
+            <p class="text-xs text-slate-400">Manage user subscriptions, extend access dates, or revoke accounts with zero manual code changes.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="refreshUsersBtn" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-xl border border-slate-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-rotate-right"></i> Refresh List
+          </button>
+          <button id="closeAdminPortalBtn" class="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800 hover:bg-slate-700 transition">
+            <i class="fa-solid fa-xmark text-base"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Search & Counters -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
+        <div class="relative w-full sm:w-72">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-500 text-xs"></i>
+          <input id="adminSearchInput" type="text" placeholder="Search by user email..." class="w-full bg-slate-950 border border-slate-800 text-white text-xs pl-8 pr-3 py-2.5 rounded-xl outline-none focus:border-brand-500">
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-400 w-full sm:w-auto justify-end">
+          <span>Total Users: <strong id="adminTotalUsers" class="text-white">0</strong></span>
+          <span>&bull;</span>
+          <span>Active Paid: <strong id="adminActiveUsers" class="text-emerald-400">0</strong></span>
+        </div>
+      </div>
+
+      <!-- Users Table -->
+      <div class="flex-1 overflow-x-auto border border-slate-800 rounded-2xl bg-slate-950/60">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-900/90 text-slate-400 uppercase tracking-wider text-[10px] border-b border-slate-800">
+            <tr>
+              <th class="p-3.5">User Email</th>
+              <th class="p-3.5">Plan</th>
+              <th class="p-3.5">Status</th>
+              <th class="p-3.5">Trial Used</th>
+              <th class="p-3.5">Expiration</th>
+              <th class="p-3.5 text-right">Quick Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+            <tr>
+              <td colspan="6" class="p-8 text-center text-slate-500">
+                <i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Loading users from database...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+        <span>Granting time pushes the expiration timestamp directly into Google Cloud Firestore.</span>
+        <span>Role-Based Security Enforced</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: INR SUBSCRIPTION PRICING PLANS DIALOGUE                            -->
+  <!-- ========================================================================= -->
+  <div id="pricingPlansModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[70] hidden flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl p-5 sm:p-7 max-w-xl w-full shadow-2xl relative my-auto">
+      
+      <!-- Modal Header -->
+      <div class="flex items-start justify-between border-b border-slate-800 pb-4 mb-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-400 text-[10px] font-semibold mb-1.5">
+            <i class="fa-solid fa-bolt"></i> Instant Activation
+          </div>
+          <h3 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+            Select Your Subscription Plan
+          </h3>
+          <p class="text-xs text-slate-400">Unlock unlimited PDF cropping across all your devices.</p>
+        </div>
+        <button id="closePricingPlansBtn" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <!-- Plan Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        
+        <!-- PLAN 1: 1 Month (₹99) -->
+        <div data-plan="1_month" data-price="99" data-duration="1 Month" class="plan-card cursor-pointer border border-slate-800 hover:border-slate-700 bg-slate-950/60 rounded-2xl p-4 transition-all flex flex-col justify-between relative group">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-300">Starter</span>
+            <span class="text-[10px] text-slate-400 font-mono">1 Month</span>
+          </div>
+          <div class="mb-3">
+            <div class="text-2xl font-black text-white tracking-tight">₹99</div>
+            <div class="text-[11px] text-slate-400">₹99 / month &bull; Billed monthly</div>
+          </div>
+          <ul class="text-[11px] text-slate-400 space-y-1 mb-3">
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unlimited PDF Crops</li>
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Cloud Account Login</li>
+          </ul>
+          <div class="plan-select-indicator text-[11px] font-semibold text-slate-400 group-hover:text-white flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+            <i class="fa-regular fa-circle text-xs"></i> Select Plan
+          </div>
+        </div>
+
+        <!-- PLAN 2: 3 Months (₹259) -->
+        <div data-plan="3_months" data-price="259" data-duration="3 Months" class="plan-card cursor-pointer border border-slate-800 hover:border-slate-700 bg-slate-950/60 rounded-2xl p-4 transition-all flex flex-col justify-between relative group">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-300">Quarterly</span>
+            <span class="text-[10px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full font-semibold border border-indigo-500/30">Save 12%</span>
+          </div>
+          <div class="mb-3">
+            <div class="text-2xl font-black text-white tracking-tight">₹259</div>
+            <div class="text-[11px] text-slate-400">~₹86 / month &bull; 3 Months access</div>
+          </div>
+          <ul class="text-[11px] text-slate-400 space-y-1 mb-3">
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unlimited PDF Crops</li>
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Cloud Account Login</li>
+          </ul>
+          <div class="plan-select-indicator text-[11px] font-semibold text-slate-400 group-hover:text-white flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+            <i class="fa-regular fa-circle text-xs"></i> Select Plan
+          </div>
+        </div>
+
+        <!-- PLAN 3: 6 Months (₹499) - Default Active -->
+        <div data-plan="6_months" data-price="499" data-duration="6 Months" class="plan-card active-plan cursor-pointer border border-slate-800 hover:border-slate-700 bg-slate-950/60 rounded-2xl p-4 transition-all flex flex-col justify-between relative group">
+          <div class="absolute -top-2.5 right-4 bg-gradient-to-r from-brand-600 to-indigo-600 text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full shadow">
+            Popular
+          </div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-white">Semi-Annual</span>
+            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold border border-emerald-500/30">Save 16%</span>
+          </div>
+          <div class="mb-3">
+            <div class="text-2xl font-black text-white tracking-tight">₹499</div>
+            <div class="text-[11px] text-slate-400">~₹83 / month &bull; 6 Months access</div>
+          </div>
+          <ul class="text-[11px] text-slate-400 space-y-1 mb-3">
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unlimited PDF Crops</li>
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Priority Fast Processing</li>
+          </ul>
+          <div class="plan-select-indicator text-[11px] font-semibold text-brand-300 flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+            <i class="fa-solid fa-circle-check text-brand-400 text-xs"></i> Selected Plan
+          </div>
+        </div>
+
+        <!-- PLAN 4: 12 Months (₹799) - Best Value -->
+        <div data-plan="12_months" data-price="799" data-duration="12 Months" class="plan-card cursor-pointer border border-slate-800 hover:border-slate-700 bg-slate-950/60 rounded-2xl p-4 transition-all flex flex-col justify-between relative group">
+          <div class="absolute -top-2.5 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full shadow">
+            Best Value
+          </div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-white">Annual (1 Year)</span>
+            <span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-semibold border border-amber-500/30">Save 33%</span>
+          </div>
+          <div class="mb-3">
+            <div class="text-2xl font-black text-white tracking-tight">₹799</div>
+            <div class="text-[11px] text-slate-400">~₹66 / month &bull; 12 Months access</div>
+          </div>
+          <ul class="text-[11px] text-slate-400 space-y-1 mb-3">
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unlimited PDF Crops</li>
+            <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unrestricted License</li>
+          </ul>
+          <div class="plan-select-indicator text-[11px] font-semibold text-slate-400 group-hover:text-white flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+            <i class="fa-regular fa-circle text-xs"></i> Select Plan
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Action Panel: WhatsApp / Copy Summary -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="text-center sm:text-left">
+          <div class="text-xs text-slate-400">Selected Plan:</div>
+          <div class="text-sm font-bold text-white" id="selectedPlanSummary">
+            6 Months Plan &bull; ₹499
+          </div>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <button 
+            type="button" 
+            id="orderViaWhatsAppBtn"
+            class="flex-1 sm:flex-initial py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-600/20"
+          >
+            <i class="fa-brands fa-whatsapp text-sm"></i>
+            <span>Confirm & Message Admin</span>
+          </button>
+          <button 
+            type="button" 
+            id="copyPlanDetailsBtn"
+            class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs border border-slate-700 transition"
+            title="Copy plan details to clipboard"
+          >
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="text-center mt-3 text-[10px] text-slate-500">
+        Your account unlocks automatically once your payment is confirmed by admin.
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastNotification" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 bg-slate-900 text-slate-200 px-4 py-3 rounded-xl border border-slate-800 shadow-2xl">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+    <span id="toastMessage" class="text-xs font-medium">Notification</span>
+  </div>
+
+  <script>
+    /* =========================================================================
+     * 1. FIREBASE CONFIGURATION & INITIALIZATION (LIVE CONNECTED)
+     * ========================================================================= */
+    const firebaseConfig = {
+      apiKey: "AIzaSyBePC_H8dSo25IjLh2loNN0iiuRlhnmPic",
+      authDomain: "pdf-precision-studio.firebaseapp.com",
+      projectId: "pdf-precision-studio",
+      storageBucket: "pdf-precision-studio.firebasestorage.app",
+      messagingSenderId: "689626989813",
+      appId: "1:689626989813:web:22c697dcb15d3e2fe7f1bc",
+      measurementId: "G-6BSS5J2SL4"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    /* =========================================================================
+     * 2. STATE MANAGEMENT
+     * ========================================================================= */
+    const MAX_GUEST_TRIALS = 3;
+    const DEFAULT_STORAGE_KEY = 'pdf_crop_custom_bounds';
+
+    const appState = {
+      user: null,
+      profile: null,
+      isAdmin: false,
+      isPaidActive: false,
+      guestTrialsUsed: parseInt(localStorage.getItem('pdf_guest_trials') || '0', 10),
+
+      rawPdfBytes: null,
+      pdfDocument: null,
+      fileName: 'document.pdf',
+      pdfPassword: null, // Stores document password if provided
+      currentPage: 1,
+      totalPages: 1,
+      zoom: 1.0,
+      activePreset: 3,
+      cropBounds: { startPercent: 66.666, endPercent: 100.0 },
+      isRendering: false
+    };
+
+    let currentSelectedPlan = {
+      planId: '6_months',
+      duration: '6 Months',
+      price: '499'
+    };
+
+    let allLoadedAdminUsers = [];
+
+    // DOM Elements
+    const headerPlanBadge = document.getElementById('headerPlanBadge');
+    const openAdminPortalBtn = document.getElementById('openAdminPortalBtn');
+    const openPricingBtn = document.getElementById('openPricingBtn');
+    const headerLoginBtn = document.getElementById('headerLoginBtn');
+    const userProfilePill = document.getElementById('userProfilePill');
+    const userEmailDisplay = document.getElementById('userEmailDisplay');
+    const headerLogoutBtn = document.getElementById('headerLogoutBtn');
+
+    const statusNoticeBanner = document.getElementById('statusNoticeBanner');
+    const statusNoticeIcon = document.getElementById('statusNoticeIcon');
+    const statusNoticeText = document.getElementById('statusNoticeText');
+    const statusNoticeActionBtn = document.getElementById('statusNoticeActionBtn');
+
+    const authModal = document.getElementById('authModal');
+    const closeAuthModalBtn = document.getElementById('closeAuthModalBtn');
+    const authForm = document.getElementById('authForm');
+    const authEmail = document.getElementById('authEmail');
+    const authPassword = document.getElementById('authPassword');
+    const authModalTitle = document.getElementById('authModalTitle');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const toggleAuthModeBtn = document.getElementById('toggleAuthModeBtn');
+    const authErrorMessage = document.getElementById('authErrorMessage');
+    const authErrorText = document.getElementById('authErrorText');
+    let isSignUpMode = false;
+
+    // Password Protected Modal Elements
+    const pdfPasswordModal = document.getElementById('pdfPasswordModal');
+    const closePdfPasswordModalBtn = document.getElementById('closePdfPasswordModalBtn');
+    const cancelPdfPasswordBtn = document.getElementById('cancelPdfPasswordBtn');
+    const pdfPasswordForm = document.getElementById('pdfPasswordForm');
+    const pdfPasswordInput = document.getElementById('pdfPasswordInput');
+    const togglePdfPasswordVisibilityBtn = document.getElementById('togglePdfPasswordVisibilityBtn');
+    const pdfPasswordErrorMessage = document.getElementById('pdfPasswordErrorMessage');
+    const pdfPasswordErrorText = document.getElementById('pdfPasswordErrorText');
+    const submitPdfPasswordBtn = document.getElementById('submitPdfPasswordBtn');
+    let pendingPasswordCallback = null;
+
+    const adminPortalModal = document.getElementById('adminPortalModal');
+    const closeAdminPortalBtn = document.getElementById('closeAdminPortalBtn');
+    const refreshUsersBtn = document.getElementById('refreshUsersBtn');
+    const adminSearchInput = document.getElementById('adminSearchInput');
+    const adminUsersTableBody = document.getElementById('adminUsersTableBody');
+    const adminTotalUsers = document.getElementById('adminTotalUsers');
+    const adminActiveUsers = document.getElementById('adminActiveUsers');
+
+    const pricingPlansModal = document.getElementById('pricingPlansModal');
+    const closePricingPlansBtn = document.getElementById('closePricingPlansBtn');
+    const planCards = document.querySelectorAll('.plan-card');
+    const selectedPlanSummary = document.getElementById('selectedPlanSummary');
+    const orderViaWhatsAppBtn = document.getElementById('orderViaWhatsAppBtn');
+    const copyPlanDetailsBtn = document.getElementById('copyPlanDetailsBtn');
+
+    // PDF Canvas & Cropper Controls
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const uploadSection = document.getElementById('uploadSection');
+    const workspaceSection = document.getElementById('workspaceSection');
+    const resetBtn = document.getElementById('resetBtn');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    const canvasWrapper = document.getElementById('canvasWrapper');
+    const previewScrollArea = document.getElementById('previewScrollArea');
+
+    const topDimmedMask = document.getElementById('topDimmedMask');
+    const bottomDimmedMask = document.getElementById('bottomDimmedMask');
+    const topHandle = document.getElementById('topHandle');
+    const bottomHandle = document.getElementById('bottomHandle');
+    const activeCropBox = document.getElementById('activeCropBox');
+    const cropBoxBadge = document.getElementById('cropBoxBadge');
+    const cropHeightDimension = document.getElementById('cropHeightDimension');
+    const inputStartY = document.getElementById('inputStartY');
+    const inputEndY = document.getElementById('inputEndY');
+    const setAsDefaultBtn = document.getElementById('setAsDefaultBtn');
+    const presetButtons = document.querySelectorAll('.preset-btn');
+    const prevPageBtn = document.getElementById('prevPageBtn');
+    const nextPageBtn = document.getElementById('nextPageBtn');
+    const currentPageNum = document.getElementById('currentPageNum');
+    const totalPagesNum = document.getElementById('totalPagesNum');
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const zoomFitBtn = document.getElementById('zoomFitBtn');
+    const zoomLevelText = document.getElementById('zoomLevelText');
+    const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+
+    const toast = document.getElementById('toastNotification');
+    const toastMessage = document.getElementById('toastMessage');
+    const toastIcon = document.getElementById('toastIcon');
+
+    function showToast(message, type = 'success') {
+      toastMessage.textContent = message;
+      if (type === 'success') {
+        toastIcon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
+      } else if (type === 'error') {
+        toastIcon.className = 'fa-solid fa-triangle-exclamation text-rose-400 text-lg';
+      } else {
+        toastIcon.className = 'fa-solid fa-circle-info text-indigo-400 text-lg';
+      }
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => { toast.classList.add('translate-y-24', 'opacity-0'); }, 3200);
+    }
+
+    /* =========================================================================
+     * 3. AUTHENTICATION & PROFILE ENGINE (FIREBASE AUTH & FIRESTORE)
+     * ========================================================================= */
+    function initAuth() {
+      auth.onAuthStateChanged(async (firebaseUser) => {
+        if (firebaseUser) {
+          appState.user = firebaseUser;
+          await fetchUserProfile(firebaseUser);
+          authModal.classList.add('hidden');
+        } else {
+          appState.user = null;
+          appState.profile = null;
+          appState.isAdmin = false;
+          appState.isPaidActive = false;
+          updateUIWithGuestState();
+        }
+      });
+    }
+
+    async function fetchUserProfile(firebaseUser) {
+      try {
+        const userDocRef = db.collection('users').doc(firebaseUser.uid);
+        const docSnap = await userDocRef.get();
+
+        if (docSnap.exists) {
+          appState.profile = docSnap.data();
+        } else {
+          const newProfile = {
+            id: firebaseUser.uid,
+            email: firebaseUser.email,
+            role: 'user',
+            plan: 'free_trial',
+            status: 'active',
+            trial_used: 0,
+            max_trial: 3,
+            subscription_expires_at: null,
+            created_at: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          await userDocRef.set(newProfile);
+          appState.profile = newProfile;
+        }
+
+        appState.isAdmin = (appState.profile.role === 'admin');
+
+        const now = new Date();
+        const expiresAt = appState.profile.subscription_expires_at 
+          ? (appState.profile.subscription_expires_at.toDate ? appState.profile.subscription_expires_at.toDate() : new Date(appState.profile.subscription_expires_at))
+          : null;
+
+        appState.isPaidActive = (appState.profile.status === 'active' && 
+          (appState.profile.plan === 'lifetime' || (expiresAt && expiresAt > now)));
+
+        updateUIWithUserState();
+      } catch (err) {
+        console.error("Error fetching user profile from Firestore:", err);
+        updateUIWithGuestState();
+      }
+    }
+
+    function updateUIWithGuestState() {
+      headerLoginBtn.classList.remove('hidden');
+      userProfilePill.classList.add('hidden');
+      openAdminPortalBtn.classList.add('hidden');
+
+      const remaining = Math.max(0, MAX_GUEST_TRIALS - appState.guestTrialsUsed);
+      if (remaining > 0) {
+        headerPlanBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        headerPlanBadge.textContent = `Guest Trial: ${remaining} left`;
+
+        statusNoticeBanner.classList.remove('hidden');
+        statusNoticeBanner.className = 'mb-3 text-xs p-3 rounded-2xl flex items-center justify-between gap-3 shadow-lg bg-amber-500/10 border border-amber-500/30 text-amber-300';
+        statusNoticeIcon.className = 'fa-solid fa-stopwatch text-amber-400';
+        statusNoticeText.textContent = `You have ${remaining} complimentary export(s) remaining. Sign up or log in to continue.`;
+        statusNoticeActionBtn.textContent = 'View Plans';
+        statusNoticeActionBtn.onclick = () => pricingPlansModal.classList.remove('hidden');
+      } else {
+        headerPlanBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
+        headerPlanBadge.textContent = `Trial Expired`;
+
+        statusNoticeBanner.classList.remove('hidden');
+        statusNoticeBanner.className = 'mb-3 text-xs p-3 rounded-2xl flex items-center justify-between gap-3 shadow-lg bg-rose-500/15 border border-rose-500/40 text-rose-300';
+        statusNoticeIcon.className = 'fa-solid fa-ban text-rose-400';
+        statusNoticeText.textContent = `Free trial limit reached. Sign in or upgrade to a plan to continue cropping documents.`;
+        statusNoticeActionBtn.textContent = 'Upgrade Now';
+        statusNoticeActionBtn.onclick = () => pricingPlansModal.classList.remove('hidden');
+      }
+    }
+
+    function updateUIWithUserState() {
+      headerLoginBtn.classList.add('hidden');
+      userProfilePill.classList.remove('hidden');
+      userProfilePill.classList.add('flex');
+      userEmailDisplay.textContent = appState.profile.email;
+
+      if (appState.isAdmin) {
+        openAdminPortalBtn.classList.remove('hidden');
+        headerPlanBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+        headerPlanBadge.innerHTML = '<i class="fa-solid fa-crown text-amber-400 mr-1"></i> Master Admin';
+        statusNoticeBanner.classList.add('hidden');
+        return;
+      }
+
+      openAdminPortalBtn.classList.add('hidden');
+
+      if (appState.isPaidActive) {
+        const rawExp = appState.profile.subscription_expires_at;
+        const expDate = rawExp ? (rawExp.toDate ? rawExp.toDate().toLocaleDateString() : new Date(rawExp).toLocaleDateString()) : 'Active';
+        headerPlanBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        headerPlanBadge.textContent = `Active: ${appState.profile.plan.replace('_', ' ')} (Expires: ${expDate})`;
+        statusNoticeBanner.classList.add('hidden');
+      } else {
+        headerPlanBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
+        headerPlanBadge.textContent = `Subscription Inactive`;
+
+        statusNoticeBanner.classList.remove('hidden');
+        statusNoticeBanner.className = 'mb-3 text-xs p-3 rounded-2xl flex items-center justify-between gap-3 shadow-lg bg-rose-500/15 border border-rose-500/40 text-rose-300';
+        statusNoticeIcon.className = 'fa-solid fa-circle-exclamation text-rose-400';
+        statusNoticeText.textContent = `Your subscription has expired or is inactive. Choose a plan to unlock unlimited cropping.`;
+        statusNoticeActionBtn.textContent = 'Renew Plan';
+        statusNoticeActionBtn.onclick = () => pricingPlansModal.classList.remove('hidden');
+      }
+    }
+
+    function canUserExport() {
+      if (appState.isAdmin || appState.isPaidActive) return true;
+      if (appState.guestTrialsUsed < MAX_GUEST_TRIALS) return true;
+      pricingPlansModal.classList.remove('hidden');
+      showToast('Free trial limit reached. Please choose a subscription plan.', 'error');
+      return false;
+    }
+
+    /* =========================================================================
+     * 4. AUTH MODAL INTERACTIONS
+     * ========================================================================= */
+    headerLoginBtn.addEventListener('click', () => {
+      authErrorMessage.classList.add('hidden');
+      authModal.classList.remove('hidden');
+    });
+
+    closeAuthModalBtn.addEventListener('click', () => {
+      authModal.classList.add('hidden');
+    });
+
+    toggleAuthModeBtn.addEventListener('click', () => {
+      isSignUpMode = !isSignUpMode;
+      authErrorMessage.classList.add('hidden');
+      if (isSignUpMode) {
+        authModalTitle.textContent = 'Create New Account';
+        authSubmitBtn.textContent = 'Sign Up';
+        toggleAuthModeBtn.textContent = 'Already have an account? Sign In';
+      } else {
+        authModalTitle.textContent = 'Sign In to PDF Studio';
+        authSubmitBtn.textContent = 'Sign In';
+        toggleAuthModeBtn.textContent = "Don't have an account? Sign Up Free";
+      }
+    });
+
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      authErrorMessage.classList.add('hidden');
+      authSubmitBtn.disabled = true;
+      authSubmitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...`;
+
+      const email = authEmail.value.trim();
+      const password = authPassword.value;
+
+      try {
+        if (isSignUpMode) {
+          await auth.createUserWithEmailAndPassword(email, password);
+          showToast('Account created successfully!', 'success');
+        } else {
+          await auth.signInWithEmailAndPassword(email, password);
+          showToast('Signed in successfully!', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        authErrorText.textContent = err.message || 'Authentication failed.';
+        authErrorMessage.classList.remove('hidden');
+      } finally {
+        authSubmitBtn.disabled = false;
+        authSubmitBtn.textContent = isSignUpMode ? 'Sign Up' : 'Sign In';
+      }
+    });
+
+    headerLogoutBtn.addEventListener('click', async () => {
+      if (auth) {
+        await auth.signOut();
+        showToast('Signed out successfully', 'info');
+      }
+    });
+
+    /* =========================================================================
+     * 5. MASTER ADMIN PORTAL ENGINE (FIRESTORE LIVE SYNC)
+     * ========================================================================= */
+    openAdminPortalBtn.addEventListener('click', async () => {
+      adminPortalModal.classList.remove('hidden');
+      await loadAdminUsersList();
+    });
+
+    closeAdminPortalBtn.addEventListener('click', () => {
+      adminPortalModal.classList.add('hidden');
+    });
+
+    refreshUsersBtn.addEventListener('click', async () => {
+      await loadAdminUsersList();
+    });
+
+    async function loadAdminUsersList() {
+      adminUsersTableBody.innerHTML = `
+        <tr><td colspan="6" class="p-8 text-center text-slate-500">
+          <i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Querying user directory...
+        </td></tr>
+      `;
+
+      try {
+        const snapshot = await db.collection('users').get();
+        allLoadedAdminUsers = [];
+        snapshot.forEach(doc => {
+          allLoadedAdminUsers.push({ id: doc.id, ...doc.data() });
+        });
+        renderAdminUsersTable(allLoadedAdminUsers);
+      } catch (err) {
+        console.error(err);
+        adminUsersTableBody.innerHTML = `
+          <tr><td colspan="6" class="p-6 text-center text-rose-400">
+            Failed to load users: ${err.message}
+          </td></tr>
+        `;
+      }
+    }
+
+    function renderAdminUsersTable(users) {
+      adminTotalUsers.textContent = users.length;
+      let activeCount = 0;
+
+      if (users.length === 0) {
+        adminUsersTableBody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">No registered users found.</td></tr>`;
+        adminActiveUsers.textContent = 0;
+        return;
+      }
+
+      const rowsHtml = users.map(u => {
+        const now = new Date();
+        const rawExp = u.subscription_expires_at;
+        const expDate = rawExp ? (rawExp.toDate ? rawExp.toDate() : new Date(rawExp)) : null;
+        const isActive = (u.status === 'active' && (u.plan === 'lifetime' || (expDate && expDate > now)));
+        if (isActive) activeCount++;
+
+        const expFormatted = u.plan === 'lifetime' ? 'Lifetime' : (expDate ? expDate.toLocaleDateString() : 'None');
+
+        return `
+          <tr class="hover:bg-slate-900/60 transition">
+            <td class="p-3.5 font-medium text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+              ${u.email}
+              ${u.role === 'admin' ? '<span class="text-[9px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.2 rounded font-bold">Admin</span>' : ''}
+            </td>
+            <td class="p-3.5 font-mono text-slate-300 text-[11px]">${u.plan || 'free_trial'}</td>
+            <td class="p-3.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isActive ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'}">
+                ${isActive ? 'Active' : (u.status || 'Inactive')}
+              </span>
+            </td>
+            <td class="p-3.5 font-mono">${u.trial_used || 0} / ${u.max_trial || 3}</td>
+            <td class="p-3.5 font-mono text-[11px] text-slate-400">${expFormatted}</td>
+            <td class="p-3.5 text-right space-x-1">
+              <button onclick="adminGrantSubscription('${u.id}', 1, '1_month')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded text-[10px] font-semibold transition" title="Add 1 Month">+1 Mo</button>
+              <button onclick="adminGrantSubscription('${u.id}', 3, '3_months')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded text-[10px] font-semibold transition" title="Add 3 Months">+3 Mo</button>
+              <button onclick="adminGrantSubscription('${u.id}', 6, '6_months')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded text-[10px] font-semibold transition" title="Add 6 Months">+6 Mo</button>
+              <button onclick="adminGrantSubscription('${u.id}', 12, '12_months')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded text-[10px] font-semibold transition" title="Add 1 Year">+1 Yr</button>
+              <button onclick="adminRevokeAccess('${u.id}')" class="px-2 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 rounded text-[10px] font-semibold transition" title="Revoke Access">Revoke</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      adminUsersTableBody.innerHTML = rowsHtml;
+      adminActiveUsers.textContent = activeCount;
+    }
+
+    // Filter table by search input
+    adminSearchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      const filtered = allLoadedAdminUsers.filter(u => u.email.toLowerCase().includes(q));
+      renderAdminUsersTable(filtered);
+    });
+
+    // Admin Action: Extend/Grant Subscription
+    window.adminGrantSubscription = async function(userId, months, planName) {
+      try {
+        const newExpiration = new Date();
+        newExpiration.setMonth(newExpiration.getMonth() + months);
+
+        await db.collection('users').doc(userId).update({
+          plan: planName,
+          status: 'active',
+          subscription_expires_at: firebase.firestore.Timestamp.fromDate(newExpiration)
+        });
+
+        showToast(`Successfully granted ${months} month(s) access!`, 'success');
+        await loadAdminUsersList();
+      } catch (err) {
+        console.error(err);
+        showToast(`Failed to update user: ${err.message}`, 'error');
+      }
+    };
+
+    // Admin Action: Revoke Access
+    window.adminRevokeAccess = async function(userId) {
+      try {
+        await db.collection('users').doc(userId).update({
+          status: 'expired',
+          subscription_expires_at: firebase.firestore.Timestamp.fromDate(new Date(0))
+        });
+
+        showToast(`User subscription revoked.`, 'info');
+        await loadAdminUsersList();
+      } catch (err) {
+        console.error(err);
+        showToast(`Error: ${err.message}`, 'error');
+      }
+    };
+
+    /* =========================================================================
+     * 6. SUBSCRIPTION & INR PRICING PLANS
+     * ========================================================================= */
+    openPricingBtn.addEventListener('click', () => {
+      pricingPlansModal.classList.remove('hidden');
+    });
+
+    closePricingPlansBtn.addEventListener('click', () => {
+      pricingPlansModal.classList.add('hidden');
+    });
+
+    planCards.forEach(card => {
+      card.addEventListener('click', () => {
+        planCards.forEach(c => {
+          c.classList.remove('active-plan');
+          const indicator = c.querySelector('.plan-select-indicator');
+          if (indicator) {
+            indicator.className = 'plan-select-indicator text-[11px] font-semibold text-slate-400 group-hover:text-white flex items-center gap-1.5 pt-2 border-t border-slate-800/80';
+            indicator.innerHTML = '<i class="fa-regular fa-circle text-xs"></i> Select Plan';
+          }
+        });
+
+        card.classList.add('active-plan');
+        const activeIndicator = card.querySelector('.plan-select-indicator');
+        if (activeIndicator) {
+          activeIndicator.className = 'plan-select-indicator text-[11px] font-semibold text-brand-300 flex items-center gap-1.5 pt-2 border-t border-slate-800/80';
+          activeIndicator.innerHTML = '<i class="fa-solid fa-circle-check text-brand-400 text-xs"></i> Selected Plan';
+        }
+
+        currentSelectedPlan = {
+          planId: card.getAttribute('data-plan'),
+          duration: card.getAttribute('data-duration'),
+          price: card.getAttribute('data-price')
+        };
+
+        selectedPlanSummary.textContent = `${currentSelectedPlan.duration} Plan • ₹${currentSelectedPlan.price}`;
+      });
+    });
+
+    orderViaWhatsAppBtn.addEventListener('click', () => {
+      const userRef = appState.user ? appState.user.email : 'New Customer';
+      const message = encodeURIComponent(
+        `Hello Admin! I would like to subscribe to PDF Precision Studio.\n\n` +
+        `• Account Email: ${userRef}\n` +
+        `• Plan: ${currentSelectedPlan.duration}\n` +
+        `• Price: ₹${currentSelectedPlan.price}\n\n` +
+        `Please share payment details to activate my cloud subscription.`
+      );
+      window.open(`https://wa.me/?text=${message}`, '_blank');
+      showToast('Opening WhatsApp with your plan details...', 'info');
+    });
+
+    copyPlanDetailsBtn.addEventListener('click', async () => {
+      const userRef = appState.user ? appState.user.email : 'New Customer';
+      const summaryText = `PDF Precision Studio Subscription Inquiry:\nUser: ${userRef}\nPlan: ${currentSelectedPlan.duration}\nPrice: ₹${currentSelectedPlan.price}`;
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        copyPlanDetailsBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i>';
+        setTimeout(() => { copyPlanDetailsBtn.innerHTML = '<i class="fa-regular fa-copy"></i>'; }, 2000);
+        showToast('Plan inquiry copied to clipboard!', 'success');
+      } catch (e) {
+        showToast('Plan: ' + currentSelectedPlan.duration + ' (₹' + currentSelectedPlan.price + ')', 'info');
+      }
+    });
+
+    /* =========================================================================
+     * 7. PASSWORD MODAL CONTROLS & EVENT LISTENERS
+     * ========================================================================= */
+    function promptForPdfPassword(reason) {
+      return new Promise((resolve, reject) => {
+        pendingPasswordCallback = { resolve, reject };
+        pdfPasswordErrorMessage.classList.add('hidden');
+        if (reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD) {
+          pdfPasswordErrorText.textContent = 'Incorrect password. Please try again.';
+          pdfPasswordErrorMessage.classList.remove('hidden');
+        }
+        pdfPasswordInput.value = '';
+        pdfPasswordModal.classList.remove('hidden');
+        setTimeout(() => pdfPasswordInput.focus(), 100);
+      });
+    }
+
+    pdfPasswordForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const enteredPassword = pdfPasswordInput.value;
+      if (!enteredPassword) return;
+
+      appState.pdfPassword = enteredPassword;
+      pdfPasswordModal.classList.add('hidden');
+      if (pendingPasswordCallback && pendingPasswordCallback.resolve) {
+        pendingPasswordCallback.resolve(enteredPassword);
+      }
+    });
+
+    function dismissPdfPasswordPrompt() {
+      pdfPasswordModal.classList.add('hidden');
+      if (pendingPasswordCallback && pendingPasswordCallback.reject) {
+        pendingPasswordCallback.reject(new Error('Password prompt cancelled by user.'));
+      }
+      resetToUploadState();
+    }
+
+    closePdfPasswordModalBtn.addEventListener('click', dismissPdfPasswordPrompt);
+    cancelPdfPasswordBtn.addEventListener('click', dismissPdfPasswordPrompt);
+
+    togglePdfPasswordVisibilityBtn.addEventListener('click', () => {
+      const isPassword = pdfPasswordInput.type === 'password';
+      pdfPasswordInput.type = isPassword ? 'text' : 'password';
+      togglePdfPasswordVisibilityBtn.innerHTML = isPassword 
+        ? '<i class="fa-regular fa-eye-slash"></i>' 
+        : '<i class="fa-regular fa-eye"></i>';
+    });
+
+    /* =========================================================================
+     * 8. PDF CROP STUDIO LOGIC (100% CLIENT-SIDE & PASSWORD HANDLING)
+     * ========================================================================= */
+    const SECTION_PRESETS = {
+      1: { start: 0.0, end: 33.333, label: 'Section 1 (Top 1/3)' },
+      2: { start: 33.333, end: 66.666, label: 'Section 2 (Middle 1/3)' },
+      3: { start: 66.666, end: 100.0, label: 'Section 3 (Bottom 1/3)' }
+    };
+
+    function loadSavedDefaultSettings() {
+      try {
+        const saved = localStorage.getItem(DEFAULT_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed.startPercent === 'number' && typeof parsed.endPercent === 'number') {
+            appState.cropBounds.startPercent = parsed.startPercent;
+            appState.cropBounds.endPercent = parsed.endPercent;
+            appState.activePreset = parsed.activePreset ?? null;
+          }
+        }
+      } catch (e) {}
+    }
+
+    dropZone.addEventListener('click', () => {
+      if (!canUserExport()) return;
+      fileInput.click();
+    });
+    dropZone.addEventListener('dragover', (e) => { 
+      e.preventDefault(); 
+      if (canUserExport()) dropZone.classList.add('border-brand-500'); 
+    });
+    dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('border-brand-500'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-brand-500');
+      if (!canUserExport()) return;
+      if (e.dataTransfer.files?.[0]) handleIncomingPdf(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (!canUserExport()) return;
+      if (e.target.files?.[0]) handleIncomingPdf(e.target.files[0]);
+    });
+
+    function resetToUploadState() {
+      fileInput.value = '';
+      uploadSection.classList.remove('hidden');
+      workspaceSection.classList.add('hidden');
+      appState.rawPdfBytes = null;
+      appState.pdfDocument = null;
+      appState.pdfPassword = null;
+    }
+
+    resetBtn.addEventListener('click', resetToUploadState);
+
+    function handleIncomingPdf(file) {
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Please select a valid PDF file.', 'error');
+        return;
+      }
+      appState.fileName = file.name;
+      appState.pdfPassword = null;
+      const reader = new FileReader();
+      reader.onload = async function(ev) {
+        appState.rawPdfBytes = new Uint8Array(ev.target.result.slice(0));
+        await loadPdfDocument();
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function loadPdfDocument() {
+      try {
+        const loadingTask = pdfjsLib.getDocument({ 
+          data: appState.rawPdfBytes.slice(0),
+          password: appState.pdfPassword || undefined
+        });
+
+        loadingTask.onPassword = function(updatePasswordCallback, reason) {
+          promptForPdfPassword(reason).then((enteredPass) => {
+            updatePasswordCallback(enteredPass);
+          }).catch((err) => {
+            console.warn(err);
+          });
+        };
+
+        const pdf = await loadingTask.promise;
+        appState.pdfDocument = pdf;
+        appState.totalPages = pdf.numPages;
+        appState.currentPage = 1;
+
+        uploadSection.classList.add('hidden');
+        workspaceSection.classList.remove('hidden');
+        totalPagesNum.textContent = appState.totalPages;
+        currentPageNum.textContent = appState.currentPage;
+
+        applySectionPreset(appState.activePreset || 3);
+        fitZoomToContainer();
+        renderCurrentPage();
+        showToast(`Loaded ${appState.fileName}`, 'success');
+      } catch (err) {
+        console.error(err);
+        if (err.name === 'PasswordException') {
+          // Handled via onPassword callback
+          return;
+        }
+        showToast('Failed to load PDF: ' + (err.message || 'Corrupted or unreadable format'), 'error');
+        resetToUploadState();
+      }
+    }
+
+    async function renderCurrentPage() {
+      if (!appState.pdfDocument || appState.isRendering) return;
+      appState.isRendering = true;
+      try {
+        const page = await appState.pdfDocument.getPage(appState.currentPage);
+        const viewport = page.getViewport({ scale: appState.zoom });
+        const outputScale = window.devicePixelRatio || 1;
+
+        pdfCanvas.width = Math.floor(viewport.width * outputScale);
+        pdfCanvas.height = Math.floor(viewport.height * outputScale);
+        pdfCanvas.style.width = Math.floor(viewport.width) + "px";
+        pdfCanvas.style.height = Math.floor(viewport.height) + "px";
+        canvasWrapper.style.width = Math.floor(viewport.width) + "px";
+        canvasWrapper.style.height = Math.floor(viewport.height) + "px";
+
+        await page.render({
+          canvasContext: pdfCanvas.getContext('2d'),
+          transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null,
+          viewport: viewport
+        }).promise;
+
+        positionOverlayElements();
+      } catch (e) {
+        console.error(e);
+      } finally {
+        appState.isRendering = false;
+      }
+      prevPageBtn.disabled = appState.currentPage <= 1;
+      nextPageBtn.disabled = appState.currentPage >= appState.totalPages;
+      currentPageNum.textContent = appState.currentPage;
+      zoomLevelText.textContent = `${Math.round(appState.zoom * 100)}%`;
+    }
+
+    function positionOverlayElements() {
+      const start = Math.max(0, Math.min(100, appState.cropBounds.startPercent));
+      const end = Math.max(start + 1, Math.min(100, appState.cropBounds.endPercent));
+      const height = end - start;
+
+      topDimmedMask.style.height = `${start}%`;
+      bottomDimmedMask.style.height = `${100 - end}%`;
+      activeCropBox.style.top = `${start}%`;
+      activeCropBox.style.height = `${height}%`;
+      topHandle.style.top = `calc(${start}% - 7px)`;
+      bottomHandle.style.top = `calc(${end}% - 7px)`;
+
+      cropHeightDimension.textContent = `${height.toFixed(1)}%`;
+      cropBoxBadge.textContent = appState.activePreset ? `Section ${appState.activePreset}` : 'Custom Cut';
+    }
+
+    function syncUIFromBounds() {
+      inputStartY.value = appState.cropBounds.startPercent.toFixed(1);
+      inputEndY.value = appState.cropBounds.endPercent.toFixed(1);
+      presetButtons.forEach(btn => {
+        const sec = parseInt(btn.getAttribute('data-sec-btn'));
+        if (appState.activePreset === sec) {
+          btn.className = 'preset-btn active flex flex-col items-center justify-center p-2 rounded-xl border-2 border-brand-500 bg-brand-500/15 text-xs text-brand-300 font-bold';
+        } else {
+          btn.className = 'preset-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-700 bg-slate-950/60 hover:bg-slate-800 text-xs';
+        }
+      });
+      positionOverlayElements();
+    }
+
+    function applySectionPreset(sec) {
+      if (SECTION_PRESETS[sec]) {
+        appState.cropBounds.startPercent = SECTION_PRESETS[sec].start;
+        appState.cropBounds.endPercent = SECTION_PRESETS[sec].end;
+        appState.activePreset = sec;
+        syncUIFromBounds();
+      }
+    }
+
+    presetButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        applySectionPreset(parseInt(btn.getAttribute('data-sec-btn')));
+      });
+    });
+
+    inputStartY.addEventListener('change', (e) => {
+      appState.cropBounds.startPercent = Math.max(0, Math.min(appState.cropBounds.endPercent - 4, parseFloat(e.target.value) || 0));
+      appState.activePreset = null;
+      syncUIFromBounds();
+    });
+    inputEndY.addEventListener('change', (e) => {
+      appState.cropBounds.endPercent = Math.max(appState.cropBounds.startPercent + 4, Math.min(100, parseFloat(e.target.value) || 100));
+      appState.activePreset = null;
+      syncUIFromBounds();
+    });
+
+    setAsDefaultBtn.addEventListener('click', () => {
+      localStorage.setItem(DEFAULT_STORAGE_KEY, JSON.stringify(appState.cropBounds));
+      showToast('Selection saved as default preset!', 'success');
+    });
+
+    function fitZoomToContainer() {
+      if (!previewScrollArea) return;
+      appState.zoom = Math.max(0.5, Math.min(1.2, +((previewScrollArea.clientWidth - 40) / 620).toFixed(2)));
+      renderCurrentPage();
+    }
+    zoomFitBtn.addEventListener('click', fitZoomToContainer);
+    zoomInBtn.addEventListener('click', () => { appState.zoom = Math.min(2.5, appState.zoom + 0.15); renderCurrentPage(); });
+    zoomOutBtn.addEventListener('click', () => { appState.zoom = Math.max(0.4, appState.zoom - 0.15); renderCurrentPage(); });
+    prevPageBtn.addEventListener('click', () => { if (appState.currentPage > 1) { appState.currentPage--; renderCurrentPage(); } });
+    nextPageBtn.addEventListener('click', () => { if (appState.currentPage < appState.totalPages) { appState.currentPage++; renderCurrentPage(); } });
+
+    // Draggable crop bounds
+    let activeDrag = null, dragStartY = 0, initialStart = 0, initialEnd = 0;
+    function startDragging(mode, clientY) {
+      activeDrag = mode;
+      dragStartY = clientY;
+      initialStart = appState.cropBounds.startPercent;
+      initialEnd = appState.cropBounds.endPercent;
+      appState.activePreset = null;
+    }
+    topHandle.addEventListener('mousedown', (e) => { e.stopPropagation(); startDragging('top', e.clientY); });
+    bottomHandle.addEventListener('mousedown', (e) => { e.stopPropagation(); startDragging('bottom', e.clientY); });
+    activeCropBox.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('.resize-handle')) startDragging('middle', e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!activeDrag || !canvasWrapper) return;
+      const rect = canvasWrapper.getBoundingClientRect();
+      const deltaPercent = ((e.clientY - dragStartY) / rect.height) * 100;
+      if (activeDrag === 'top') {
+        appState.cropBounds.startPercent = Math.max(0, Math.min(appState.cropBounds.endPercent - 4, initialStart + deltaPercent));
+      } else if (activeDrag === 'bottom') {
+        appState.cropBounds.endPercent = Math.max(appState.cropBounds.startPercent + 4, Math.min(100, initialEnd + deltaPercent));
+      } else if (activeDrag === 'middle') {
+        const span = initialEnd - initialStart;
+        let s = initialStart + deltaPercent;
+        let end = initialEnd + deltaPercent;
+        if (s < 0) { s = 0; end = span; }
+        if (end > 100) { end = 100; s = 100 - span; }
+        appState.cropBounds.startPercent = s;
+        appState.cropBounds.endPercent = end;
+      }
+      syncUIFromBounds();
+    });
+    window.addEventListener('mouseup', () => { activeDrag = null; });
+
+    // PDF Exporter with automated trial metering & password decryption
+    downloadPdfBtn.addEventListener('click', async () => {
+      if (!appState.rawPdfBytes) return;
+      if (!canUserExport()) return;
+
+      downloadPdfBtn.disabled = true;
+      downloadPdfBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...`;
+      try {
+        const { PDFDocument, rgb } = PDFLib;
+        const topRatio = appState.cropBounds.startPercent / 100.0;
+        const bottomRatio = appState.cropBounds.endPercent / 100.0;
+        const outputFormat = document.querySelector('input[name="outputFormat"]:checked').value;
+
+        // Decrypt using provided password if protected
+        const loadOptions = { ignoreEncryption: true };
+        if (appState.pdfPassword) {
+          loadOptions.password = appState.pdfPassword;
+        }
+
+        const srcDoc = await PDFDocument.load(appState.rawPdfBytes.slice(0), loadOptions);
+        const pages = srcDoc.getPages();
+
+        if (outputFormat === 'cropbox_only') {
+          for (const page of pages) {
+            const { width, height } = page.getSize();
+            const y1 = height * (1 - bottomRatio);
+            const y2 = height * (1 - topRatio);
+            const cropH = Math.max(1, y2 - y1);
+            page.setMediaBox(0, y1, width, cropH);
+            page.setCropBox(0, y1, width, cropH);
+          }
+        } else if (outputFormat === 'preserve_page_white') {
+          for (const page of pages) {
+            const { width, height } = page.getSize();
+            const y1 = height * (1 - bottomRatio);
+            const y2 = height * (1 - topRatio);
+            if (y2 < height) {
+              page.drawRectangle({ x: 0, y: y2, width, height: height - y2, color: rgb(1,1,1) });
+            }
+            if (y1 > 0) {
+              page.drawRectangle({ x: 0, y: 0, width, height: y1, color: rgb(1,1,1) });
+            }
+          }
+        }
+
+        const bytes = await srcDoc.save();
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${appState.fileName.replace(/\.pdf$/i, '')}_cropped.pdf`;
+        a.click();
+
+        // Meter guest trial if not paid/admin
+        if (!appState.isAdmin && !appState.isPaidActive) {
+          appState.guestTrialsUsed++;
+          localStorage.setItem('pdf_guest_trials', appState.guestTrialsUsed.toString());
+          updateUIWithGuestState();
+        }
+
+        showToast('PDF Exported Successfully!', 'success');
+        if (window.va) window.va('event', { name: 'pdf_exported', isPaid: appState.isPaidActive });
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to export PDF: ' + err.message, 'error');
+      } finally {
+        downloadPdfBtn.disabled = false;
+        downloadPdfBtn.innerHTML = `<i class="fa-solid fa-file-arrow-down"></i> <span>Crop & Download PDF</span>`;
+      }
+    });
+
+    loadSavedDefaultSettings();
+    initAuth();
+  </script>
+</body>
+</html>

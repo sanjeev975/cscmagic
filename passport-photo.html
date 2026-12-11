@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PassportPhoto Hub</title>
+  <meta name="description" content="Professional studio-grade passport and visa photo maker, crop editor, multi-person sheet arranger, and 300 DPI print-ready PDF/image exporter." />
+  <meta property="og:title" content="PassportPhoto Hub" />
+  <meta property="og:description" content="Professional studio-grade passport and visa photo maker, crop editor, multi-person sheet arranger, and 300 DPI print-ready PDF/image exporter." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="referrer" content="same-origin" />
+  <meta name="robots" content="index,follow" />
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
+
+  <!-- Third-party libraries: exact versions pinned, locked down by the Content-Security-Policy in vercel.json -->
+  <script src="https://unpkg.com/lucide@0.263.1/dist/umd/lucide.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <!-- Compiled Tailwind + app styles (no runtime CDN compiler) -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Fallback Alert if CDNs fail -->
+  <div id="cdn-warning-banner" class="hidden bg-amber-500 text-white text-xs font-medium px-4 py-2 text-center">
+    Notice: External libraries (jsPDF or Cropper.js) could not be loaded from CDN. Standard image processing fallbacks are active.
+  </div>
+
+  <!-- Persistent Print Safety Alert Banner -->
+  <aside class="bg-indigo-950 text-indigo-100 px-4 py-2.5 text-xs border-b border-indigo-900 flex items-center justify-between gap-4">
+    <a href="/" class="inline-flex items-center gap-1 text-indigo-200 hover:text-white font-semibold whitespace-nowrap shrink-0 underline underline-offset-2">&larr; Home</a>
+    <div class="flex items-center gap-2.5 mx-auto max-w-5xl">
+      <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-black text-xs shrink-0">!</span>
+      <p class="leading-snug">
+        <strong class="text-white font-semibold">Print Safety Rule:</strong> Print at <strong class="text-amber-300 underline underline-offset-2">100% / Actual Size</strong>. Do NOT select "Fit to Page", "Scale to Fit", or "Borderless Stretch".
+      </p>
+    </div>
+    <button type="button" id="btn-banner-guide" class="hidden lg:inline-flex text-indigo-300 hover:text-white underline text-xs whitespace-nowrap shrink-0">
+      Read calibration instructions
+    </button>
+  </aside>
+
+  <!-- Main Application Workspace -->
+  <main id="app-shell" class="app-shell">
+
+    <!-- LEFT TOOL PANEL: slides away. Each feature is a drop-down section. -->
+    <div id="side-wrap" class="side-wrap">
+      <aside id="side-panel" class="side-panel" aria-label="Tools">
+
+        <div class="side-top">
+          <div class="side-title"><span class="side-title-dot"></span><span>Tools</span></div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-clear-all" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-md transition-colors whitespace-nowrap cursor-pointer" title="Remove every photo and start over">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Clear All</span>
+            </button>
+            <button type="button" id="btn-side-close" class="side-close lg:hidden" aria-label="Close tools panel">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+      <!-- My Default Settings Quick Status & Action Card -->
+      <div class="bg-gradient-to-r from-indigo-50/90 via-slate-50 to-purple-50/80 border border-indigo-200/90 rounded-xl p-2.5 sm:px-3 shadow-xs flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 overflow-hidden">
+          <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+          </div>
+          <div class="truncate">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-slate-900 text-xs">My Default:</span>
+              <span id="sidebar-defaults-pill" class="text-indigo-800 font-bold text-[11px] truncate">4 Copies · Indian (35×45mm)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="inline-flex items-center text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.2 rounded border border-emerald-300">Preserved</span>
+              <span class="text-[10px] text-slate-500 truncate">Applies automatically to next photos</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-quick-save-defaults" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold rounded-md text-[11px] flex items-center gap-1 shadow-2xs transition-all cursor-pointer" title="Save current settings as your default for all next photos">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>Set Default</span>
+          </button>
+          <button type="button" id="btn-open-defaults-modal" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-white rounded-md transition-colors" title="Manage Default Settings">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+        <div id="plan-chip" class="plan-chip hidden" data-state="trial" aria-live="polite">
+          <div class="min-w-0">
+            <p id="plan-chip-label" class="plan-chip-label"></p>
+            <p id="plan-chip-sub" class="plan-chip-sub"></p>
+          </div>
+          <button type="button" id="btn-plan-upgrade" class="plan-chip-btn">Upgrade</button>
+        </div>
+
+        <nav class="acc" aria-label="Features">
+        <div class="acc-item">
+          <button type="button" class="tab-btn acc-head bg-indigo-600 text-white shadow-sm" data-tab="tab-photos" aria-controls="tab-photos" aria-expanded="true">
+            <span class="acc-ico"><i data-lucide="users" class="w-4 h-4"></i></span>
+            <span class="acc-label">1. Photos (<span id="photo-count-badge">0</span>/12)</span>
+            <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+      <!-- TAB 1: Photo Library & Upload -->
+      <div id="tab-photos" class="tab-content flex flex-col gap-4">
+        <!-- Drag & Drop Upload Zone -->
+        <div id="drop-zone" class="bg-white rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-500 p-6 text-center transition-all cursor-pointer group shadow-sm block relative overflow-hidden">
+          <!-- Full-area invisible native file input: ANY click anywhere on the drop zone directly triggers native file browser dialog without iframe or label bugs! -->
+          <input type="file" id="file-input" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" title="Click or drop photos to upload" />
+          
+          <div class="w-12 h-12 rounded-full bg-indigo-50 group-hover:bg-indigo-100 text-indigo-600 mx-auto flex items-center justify-center mb-3 transition-colors pointer-events-none">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-sm font-semibold text-slate-900 mb-1 pointer-events-none">Upload Portrait Photographs</h2>
+          <p class="text-xs text-slate-500 mb-3 pointer-events-none">Drag &amp; drop files here or click anywhere to browse</p>
+          <div class="flex items-center justify-center gap-2 text-[11px] text-slate-400 pointer-events-none">
+            <span>JPG, JPEG, PNG, HEIC, WebP</span>
+            <span>·</span>
+            <span>Up to 12 people</span>
+            <span>·</span>
+            <span>Max 25MB each</span>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-center gap-3 relative z-20">
+            <button type="button" id="btn-browse-trigger" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+              <span>Browse Files</span>
+            </button>
+            <button type="button" id="btn-sample-trigger" class="px-3.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>Load Sample Photo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Library Container / Entries List -->
+        <div data-fold="open" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">People In Library</h3>
+              <span id="lib-count-text" class="text-xs text-slate-400">(0 of 12)</span>
+            </div>
+            <button type="button" id="btn-add-more" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 cursor-pointer">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add Photo</span>
+            </button>
+          </div>
+
+          <!-- Empty State -->
+          <div id="library-empty-state" class="py-8 text-center text-slate-400">
+            <i data-lucide="image" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
+            <p class="text-xs font-medium text-slate-600">No photos uploaded yet</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Upload a photo above to start cropping and arranging</p>
+          </div>
+
+          <!-- People Card List -->
+          <div id="people-list" class="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+        </div>
+        <div class="acc-item">
+          <button type="button" class="tab-btn acc-head text-slate-600" data-tab="tab-crop" aria-controls="tab-crop" aria-expanded="false">
+            <span class="acc-ico"><i data-lucide="crop" class="w-4 h-4"></i></span>
+            <span class="acc-label">2. Crop &amp; Edit</span>
+            <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+      <!-- TAB 2: Photo Crop Editor & Adjustments -->
+      <div id="tab-crop" class="tab-content hidden flex flex-col gap-4">
+
+        <!-- Selected Person Header Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2.5 overflow-hidden">
+            <div id="active-person-thumb" class="w-9 h-9 rounded-md bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+              <i data-lucide="user" class="w-5 h-5 text-slate-400"></i>
+            </div>
+            <div class="truncate">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-900 truncate" id="active-person-name">No Photo Selected</span>
+                <button type="button" id="btn-rename-active" class="text-slate-400 hover:text-slate-600 p-0.5" title="Rename Person">
+                  <i data-lucide="edit-2" class="w-3 h-3"></i>
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-500 truncate" id="active-person-meta">Open the Photos section to add one</p>
+            </div>
+          </div>
+          <button type="button" id="btn-switch-to-lib" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold shrink-0">
+            Switch Person
+          </button>
+        </div>
+
+        <!-- Interactive Crop Workspace Container -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Crop Workspace</h3>
+            <div class="flex items-center gap-1 text-[11px] font-mono text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+              <span id="crop-dimension-label">35 × 45 mm</span>
+            </div>
+          </div>
+
+          <!-- Interactive Viewport Canvas Area -->
+          <div class="relative w-full h-[320px] bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center checker-pattern">
+            <img id="cropper-image" class="max-w-full max-h-full block opacity-0" alt="Crop target" />
+            
+            <!-- Fallback Canvas if Cropper.js fails -->
+            <canvas id="custom-crop-canvas" class="hidden absolute inset-0 w-full h-full"></canvas>
+
+            <!-- Optional Face Alignment Guide SVG Overlay -->
+            <svg id="face-guide-overlay" class="face-guide-layer hidden w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <!-- Central vertical line -->
+              <line x1="50" y1="0" x2="50" y2="100" stroke="#38bdf8" stroke-width="0.7" stroke-dasharray="2,2" opacity="0.85" />
+              <!-- Top of Crown line (~15% from top) -->
+              <line x1="15" y1="15" x2="85" y2="15" stroke="#fbbf24" stroke-width="0.8" stroke-dasharray="2,2" opacity="0.9" />
+              <text x="86" y="17" fill="#fbbf24" font-size="3.5" font-family="sans-serif" font-weight="600">Crown</text>
+              <!-- Eye-level line (~45% from top) -->
+              <line x1="10" y1="45" x2="90" y2="45" stroke="#34d399" stroke-width="0.8" stroke-dasharray="2,2" opacity="0.9" />
+              <text x="91" y="47" fill="#34d399" font-size="3.5" font-family="sans-serif" font-weight="600">Eyes</text>
+              <!-- Chin line (~78% from top) -->
+              <line x1="15" y1="78" x2="85" y2="78" stroke="#f87171" stroke-width="0.8" stroke-dasharray="2,2" opacity="0.9" />
+              <text x="86" y="80" fill="#f87171" font-size="3.5" font-family="sans-serif" font-weight="600">Chin</text>
+              <!-- Head Oval Reference -->
+              <ellipse cx="50" cy="46" rx="26" ry="32" fill="none" stroke="#38bdf8" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.8" />
+            </svg>
+
+            <!-- Empty placeholder if no image -->
+            <div id="cropper-placeholder" class="text-center text-slate-400 p-4">
+              <i data-lucide="image-off" class="w-8 h-8 mx-auto mb-2 text-slate-400"></i>
+              <p class="text-xs font-medium text-slate-300">No photograph loaded in editor</p>
+              <div class="mt-3 flex items-center justify-center gap-2">
+                <button type="button" id="btn-upload-in-editor" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer flex items-center gap-1.5">
+                  <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                  <span>Browse Photo</span>
+                </button>
+                <button type="button" id="btn-load-sample-in-editor" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-md transition-colors cursor-pointer flex items-center gap-1">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-400"></i>
+                  <span>Load Sample</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Crop Toolbar Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" id="btn-crop-zoom-in" class="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 border border-slate-200" title="Zoom In">
+                <i data-lucide="zoom-in" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="btn-crop-zoom-out" class="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 border border-slate-200" title="Zoom Out">
+                <i data-lucide="zoom-out" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="btn-rotate-ccw" class="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 border border-slate-200" title="Rotate 90° CCW">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="btn-rotate-cw" class="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 border border-slate-200" title="Rotate 90° CW">
+                <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="btn-crop-reset" class="px-2 py-1.5 rounded-md hover:bg-slate-100 text-slate-700 text-xs border border-slate-200 font-medium" title="Reset Crop">
+                Reset
+              </button>
+            </div>
+
+            <!-- Aspect Ratio Lock & Face Guide -->
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <label class="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-700 select-none" title="Lock aspect ratio to preset dimensions">
+                <input type="checkbox" id="toggle-lock-ratio" checked class="w-3.5 h-3.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+                <span>Lock Ratio</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-700 select-none" title="Show official crown, eye-line and chin positioning guides">
+                <input type="checkbox" id="toggle-face-guide" class="w-3.5 h-3.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+                <span>Face Guide</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Preset Dimensions Selector -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-slate-700">Preset Dimensions</label>
+              <button type="button" id="btn-save-as-default-preset" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition-colors cursor-pointer select-none" title="Save this dimension as default for next photos">
+                <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
+                <span>Set as Default Preset</span>
+              </button>
+            </div>
+            <select id="select-preset" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-900">
+              <option value="a4_6per_row" selected>✓ A4 6 Photos/Row (Equal Margins) - 3.2x4.114cm</option>
+              <option value="35x45">Indian Passport / Visa (35 × 45 mm)</option>
+              <option value="custom">Custom Dimensions (User-defined mm)</option>
+              <optgroup label="Other Standard Dimensions">
+                <option value="50.8x50.8">US Passport & Visa 2 × 2 inch (50.8 × 50.8 mm)</option>
+                <option value="50x50">Square Visa / OCI (50 × 50 mm)</option>
+                <option value="35x35">Square Small (35 × 35 mm)</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <!-- Custom Dimensions Input (Visible when 'custom' selected) -->
+          <div id="custom-dimension-inputs" class="hidden grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600">Width (mm)</label>
+              <input type="number" id="custom-width-mm" value="35" min="15" max="150" step="0.5" class="w-full text-xs p-1.5 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600">Height (mm)</label>
+              <input type="number" id="custom-height-mm" value="45" min="15" max="150" step="0.5" class="w-full text-xs p-1.5 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 italic leading-relaxed">
+            Note: Dimensions specify physical crop size. Always check your embassy or issuing agency guidelines for official head height, background color, and posture requirements.
+          </p>
+        </div>
+
+        <!-- Image Adjustments & Color Balance -->
+        <div data-fold="open" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Image Adjustments</h3>
+            <button type="button" id="btn-reset-adjustments" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium">
+              Reset Adjustments
+            </button>
+          </div>
+
+          <!-- Brightness Slider -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-600">Brightness</span>
+              <span id="brightness-val" class="font-mono text-slate-900 font-semibold tabular-nums">100%</span>
+            </div>
+            <input type="range" id="slider-brightness" min="50" max="150" value="100" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+          </div>
+
+          <!-- Contrast Slider -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-600">Contrast</span>
+              <span id="contrast-val" class="font-mono text-slate-900 font-semibold tabular-nums">100%</span>
+            </div>
+            <input type="range" id="slider-contrast" min="50" max="150" value="100" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+          </div>
+
+          <!-- Background fill -->
+          <div class="pt-2 border-t border-slate-100">
+            <label class="flex items-center justify-between gap-3 text-xs cursor-pointer">
+              <span class="flex flex-col">
+                <span class="text-slate-800 font-semibold text-xs">Solid white background</span>
+                <span class="text-[11px] text-slate-500 leading-snug">Fills any transparent area with pure white (#FFFFFF), as passport and visa rules require.</span>
+              </span>
+              <input type="checkbox" id="toggle-white-bg" checked class="w-3.5 h-3.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Border Settings Section -->
+        <div data-fold="closed" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Border Settings</h3>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block">Border Thickness</label>
+              <select id="select-border-thickness" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                <option value="0">None (0.0 mm)</option>
+                <option value="0.3" selected>Thin (0.3 mm)</option>
+                <option value="0.6">Medium (0.6 mm)</option>
+                <option value="1.0">Thick (1.0 mm)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block">Border Color</label>
+              <div class="flex items-center gap-1.5">
+                <select id="select-border-color" class="flex-1 text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                  <option value="#000000" selected>Black (#000000)</option>
+                  <option value="#D1D5DB">Light Gray (#D1D5DB)</option>
+                  <option value="custom">Custom Color</option>
+                </select>
+                <input type="color" id="input-custom-border-color" value="#000000" class="w-8 h-8 rounded border border-slate-300 cursor-pointer p-0.5 bg-white" title="Pick custom color" />
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">Borders are drawn within the exact physical millimeter boundaries and scale seamlessly to 300 DPI.</p>
+        </div>
+
+        <!-- Photo Name & Date Strip (Bottom White Bar) -->
+        <div data-fold="closed" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="type" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>Name &amp; Date on Photo</span>
+            </h3>
+            <span class="text-[10px] bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded border border-slate-200">Bottom White Bar</span>
+          </div>
+          
+          <p class="text-[11px] text-slate-500 leading-snug">
+            Add candidate name, date of photo (DOP), or custom text on a compliant solid white strip at the bottom of the photo. Does not alter physical photo dimensions.
+          </p>
+
+          <div class="space-y-2">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="input-photo-text" class="text-[11px] font-semibold text-slate-700">Photo Text / Name &amp; Date</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-insert-today-date" class="text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 cursor-pointer" title="Append today's date">
+                    <i data-lucide="calendar" class="w-3 h-3"></i>
+                    <span>+ Today's Date</span>
+                  </button>
+                  <button type="button" id="btn-clear-photo-text" class="text-[10px] text-rose-600 hover:text-rose-800 font-medium cursor-pointer" title="Clear text">
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <textarea id="input-photo-text" rows="2" maxlength="200" class="w-full text-xs p-2 border border-slate-300 rounded-lg font-mono focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder:text-slate-400 placeholder:font-sans" placeholder="e.g.&#10;NAME: JOHN DOE&#10;DOP: 21/10/2026"></textarea>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>Renders cleanly at bottom of image within existing dimensions</span>
+            </div>
+          </div>
+        </div>
+      </div>
+        </div>
+        <div class="acc-item">
+          <button type="button" class="tab-btn acc-head text-slate-600" data-tab="tab-layout" aria-controls="tab-layout" aria-expanded="false">
+            <span class="acc-ico"><i data-lucide="grid" class="w-4 h-4"></i></span>
+            <span class="acc-label">3. Sheet Layout</span>
+            <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+      <!-- TAB 3: Sheet Layout & Print Settings -->
+      <div id="tab-layout" class="tab-content hidden flex flex-col gap-4">
+
+        <!-- Paper Size & Orientation -->
+        <div data-fold="open" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Paper Specification</h3>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block">Paper Size</label>
+              <select id="select-paper-size" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                <option value="A4" selected>A4 (210 × 297 mm)</option>
+                <option value="4x6">4 × 6 inch (101.6 × 152.4 mm)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block">Orientation</label>
+              <select id="select-paper-orientation" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                <option value="portrait" selected>Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Layout Mode Selection -->
+          <div class="pt-2 border-t border-slate-100">
+            <label class="text-[11px] font-semibold text-slate-600 mb-1.5 block">Sheet Arrangement Mode</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                <input type="radio" name="layout-mode" value="single" checked class="text-indigo-600 focus:ring-indigo-500" />
+                <span class="font-medium text-slate-800">Fill with One Person</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                <input type="radio" name="layout-mode" value="mixed" class="text-indigo-600 focus:ring-indigo-500" />
+                <span class="font-medium text-slate-800">Multi-Person Mixed</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Single Mode Controls: Quick Presets & Stepper -->
+          <div id="single-mode-controls" class="space-y-2.5 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-semibold text-slate-700 block">Number of Copies</label>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-save-as-default-copies" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition-colors cursor-pointer select-none" title="Save this number of copies as your default">
+                  <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
+                  <span>Set as Default Copies</span>
+                </button>
+                <span class="text-[11px] text-slate-400 font-mono">6/row</span>
+              </div>
+            </div>
+
+            <!-- Stepper with [-] and [+] and Row Buttons -->
+            <div class="flex items-center gap-2">
+              <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white shadow-xs">
+                <button type="button" id="btn-copy-minus" class="w-8 h-8 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-800 font-black text-sm flex items-center justify-center transition-colors select-none" title="Decrease copies (-1)">
+                  −
+                </button>
+                <input type="number" id="input-custom-copies" min="1" max="100" value="4" class="w-14 h-8 text-center text-xs font-mono font-bold text-slate-900 border-x border-slate-200 py-1 focus:outline-none tabular-nums" />
+                <button type="button" id="btn-copy-plus" class="w-8 h-8 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-800 font-black text-sm flex items-center justify-center transition-colors select-none" title="Increase copies (+1)">
+                  +
+                </button>
+              </div>
+
+              <!-- Quick Row +/- Buttons -->
+              <div class="flex items-center gap-1">
+                <button type="button" id="btn-minus-row" class="px-2 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors" title="Delete 1 full row (-6 photos)">
+                  −6 Row
+                </button>
+                <button type="button" id="btn-add-row" class="px-2 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition-colors" title="Add 1 full row (+6 photos)">
+                  +6 Row
+                </button>
+              </div>
+
+              <button type="button" id="btn-fill-max" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 ml-auto whitespace-nowrap">
+                Fill Max
+              </button>
+            </div>
+
+            <!-- Quick Copies Presets (Default 4 Copies) -->
+            <div class="grid grid-cols-6 gap-1">
+              <button type="button" class="btn-copy-preset py-1 text-xs font-semibold rounded border border-indigo-600 bg-indigo-50 text-indigo-700" data-copies="4">4</button>
+              <button type="button" class="btn-copy-preset py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-50 text-slate-700" data-copies="6">6</button>
+              <button type="button" class="btn-copy-preset py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-50 text-slate-700" data-copies="8">8</button>
+              <button type="button" class="btn-copy-preset py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-50 text-slate-700" data-copies="12">12</button>
+              <button type="button" class="btn-copy-preset py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-50 text-slate-700" data-copies="24">24</button>
+              <button type="button" class="btn-copy-preset py-1 text-xs font-semibold rounded border border-slate-200 hover:bg-slate-50 text-slate-700" data-copies="36">36</button>
+            </div>
+          </div>
+
+          <!-- Mixed Mode Controls: Per-Person Quantity List -->
+          <div id="mixed-mode-controls" class="hidden space-y-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+              <span>Person Copies Allocation</span>
+              <span id="mixed-total-count" class="font-mono text-indigo-700">Total: 0</span>
+            </div>
+            <div id="mixed-people-allocation-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Margins, Spacing & Cutting Guides -->
+        <div data-fold="open" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Spacing & Margins</h3>
+            <button type="button" id="btn-reset-spacing" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium">
+              Optimal Defaults
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block truncate" title="Side Margins (mm)">Side Margin (mm)</label>
+              <input type="number" id="input-sheet-margin" min="0" max="50" step="0.5" value="10" class="w-full text-xs p-2 border border-slate-300 rounded-lg font-mono tabular-nums" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block truncate" title="Top Margin (mm)">Top Margin (mm)</label>
+              <input type="number" id="input-sheet-margin-top" min="0" max="100" step="0.5" value="10" class="w-full text-xs p-2 border border-slate-300 rounded-lg font-mono tabular-nums" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 mb-1 block truncate" title="Photo Gap / Spacing (mm)">Photo Gap (mm)</label>
+              <input type="number" id="input-photo-spacing" min="0" max="25" step="0.5" value="3" class="w-full text-xs p-2 border border-slate-300 rounded-lg font-mono tabular-nums" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div>
+              <span class="text-xs font-medium text-slate-800 block">Cutting Guidelines</span>
+              <span class="text-[11px] text-slate-400">Subtle dashed cut lines around photos for scissors/guillotine</span>
+            </div>
+            <input type="checkbox" id="toggle-cut-guides" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div>
+              <span class="text-xs font-medium text-slate-800 block">Center Grid on Sheet</span>
+              <span class="text-[11px] text-slate-400">Evenly distributes leftover margins</span>
+            </div>
+            <input type="checkbox" id="toggle-center-grid" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Capacity & Multi-Sheet Information Box -->
+        <div id="capacity-info-box" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1">
+          <div class="flex items-center justify-between font-semibold text-slate-800">
+            <span>Sheet Capacity:</span>
+            <span id="capacity-photos-fit" class="font-mono text-indigo-700">0 photos / sheet</span>
+          </div>
+          <div class="flex items-center justify-between text-slate-500">
+            <span>Grid Layout:</span>
+            <span id="capacity-grid-cols-rows" class="font-mono text-slate-700">0 cols × 0 rows</span>
+          </div>
+          <div id="overflow-warning" class="hidden text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-2 leading-relaxed text-[11px]">
+            ⚠️ Requested copies exceed 1 sheet. Multiple sheets (<span id="total-sheets-count">2</span>) will be generated.
+          </div>
+        </div>
+      </div>
+        </div>
+        </nav>
+        <div class="side-legal">
+          <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refund">Refunds</a><a href="/contact">Contact</a>
+        </div>
+
+      </aside>
+    </div>
+
+    <button type="button" id="btn-side-toggle" class="side-handle" aria-controls="side-panel" aria-expanded="true" aria-label="Hide tools panel" title="Show or hide tools">
+      <svg class="side-handle-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      <span class="side-handle-label">Tools</span>
+    </button>
+    <div id="side-backdrop" class="side-backdrop" aria-hidden="true"></div>
+
+    <!-- MAIN WORKSPACE: Interactive Sheet Preview & Export Center -->
+    <section id="workspace" class="workspace flex flex-col gap-4">
+
+      <!-- Workspace Top Control Strip -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3 sm:px-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        
+        <!-- Sheet Metrics & Specs -->
+        <div class="flex items-center gap-3">
+          <div class="w-7 h-7 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="display-paper-label" class="text-xs font-bold text-slate-900">A4 (210 × 297 mm)</span>
+              <span class="text-slate-300">·</span>
+              <span id="display-photo-dim-label" class="text-xs font-medium text-slate-600">35 × 45 mm</span>
+            </div>
+            <p id="display-resolution-label" class="text-[11px] font-mono text-slate-400 tabular-nums">2480 × 3508 px @ 300 DPI</p>
+          </div>
+        </div>
+
+        <!-- Live Quick Copies Stepper (Add more with + or decrease with -) -->
+        <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg p-1">
+          <span class="text-[11px] font-semibold text-slate-600 px-1">Copies:</span>
+          <button type="button" id="btn-quick-minus" class="w-6 h-6 rounded bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-black text-xs flex items-center justify-center transition-colors shadow-2xs select-none" title="Decrease photo copies (-1)">
+            −
+          </button>
+          <span id="quick-copies-display" class="font-mono font-bold text-xs text-indigo-700 px-1.5 min-w-[24px] text-center tabular-nums">4</span>
+          <button type="button" id="btn-quick-plus" class="w-6 h-6 rounded bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-black text-xs flex items-center justify-center transition-colors shadow-2xs select-none" title="Add photo copy (+1)">
+            +
+          </button>
+          <button type="button" id="btn-quick-add-row" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded border border-indigo-200 transition-colors whitespace-nowrap" title="Add 1 full row (+6 photos)">
+            +6 Row
+          </button>
+        </div>
+
+        <!-- Zoom & Pagination Controls -->
+        <div class="flex items-center gap-2">
+          <!-- Page Nav (if multiple sheets) -->
+          <div id="page-nav-controls" class="hidden items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200 mr-2">
+            <button type="button" id="btn-prev-page" class="p-1 rounded text-slate-600 hover:text-slate-900 disabled:opacity-30" title="Previous Sheet">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span class="text-[11px] font-mono px-2 text-slate-700 font-semibold" id="page-indicator">1 / 1</span>
+            <button type="button" id="btn-next-page" class="p-1 rounded text-slate-600 hover:text-slate-900 disabled:opacity-30" title="Next Sheet">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Zoom Buttons -->
+          <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button type="button" id="btn-zoom-out" class="zoom-step" title="Zoom Out (hold to keep zooming)" aria-label="Zoom out">&minus;</button>
+            <span id="zoom-level-text" class="text-[11px] font-mono px-1.5 text-slate-700 font-medium tabular-nums">Fit</span>
+            <button type="button" id="btn-zoom-in" class="zoom-step" title="Zoom In (hold to keep zooming)" aria-label="Zoom in">+</button>
+            <button type="button" id="btn-zoom-fit" class="p-1.5 rounded text-slate-600 hover:text-slate-900 text-xs font-semibold px-2" title="Fit to Screen">
+              Fit
+            </button>
+            <button type="button" id="btn-zoom-100" class="p-1.5 rounded text-slate-600 hover:text-slate-900 text-xs font-semibold px-2" title="100% Scale">
+              100%
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Interactive Canvas Sheet Viewport Container -->
+      <div id="preview-viewport" class="relative w-full h-[580px] xl:h-[640px] bg-slate-200/80 rounded-xl border border-slate-300 overflow-hidden flex items-center justify-center p-4 checker-pattern select-none cursor-grab active:cursor-grabbing">
+        
+        <!-- The Live Sheet Canvas (scaled for crisp rendering) -->
+        <div id="canvas-wrapper" class="relative transition-transform duration-75 origin-center">
+          <canvas id="sheet-preview-canvas" class="bg-white shadow-2xl rounded-sm block border border-slate-300"></canvas>
+        </div>
+
+        <!-- Overlay Loading Spinner during high-res generation -->
+        <div id="rendering-spinner" class="hidden absolute inset-0 bg-white/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 z-30">
+          <div class="w-9 h-9 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+          <p id="spinner-msg" class="text-xs font-semibold text-slate-800">Rendering 300 DPI Sheet...</p>
+        </div>
+
+        <!-- Empty State Prompt inside canvas viewport if no photo -->
+        <div id="canvas-empty-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-white/95 text-center p-6 z-20">
+          <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+            <i data-lucide="layout-grid" class="w-7 h-7"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900 mb-1">Your Print Sheet Will Appear Here</h3>
+          <p class="text-xs text-slate-500 max-w-sm mb-4">
+            Upload your portrait photo or click the sample button to generate real-time preview and 300 DPI exports.
+          </p>
+          <div class="flex items-center gap-3">
+            <button type="button" id="btn-load-sample-canvas" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Load Sample Portrait</span>
+            </button>
+            <button type="button" id="btn-upload-canvas" class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="folder-open" class="w-4 h-4"></i>
+              <span>Browse From Computer</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Export Action Center (Primary Actions) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        
+        <div class="flex items-center gap-3 text-xs text-slate-600">
+          <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></div>
+          <div>
+            <span class="font-semibold text-slate-900">300 DPI Studio Quality</span>
+            <span class="text-slate-400 block text-[11px]">Ready for commercial & home photo printers</span>
+          </div>
+        </div>
+
+        <!-- Export Buttons Group -->
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+          
+          <!-- Single Photo Export (For Online Visas/Passports) -->
+          <button type="button" id="btn-export-single" class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5" title="Export current cropped photo as single 300 DPI file">
+            <i data-lucide="user" class="w-4 h-4 text-slate-500"></i>
+            <span>Single Photo</span>
+          </button>
+
+          <!-- Export PNG -->
+          <button type="button" id="btn-export-png" class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5" title="Export entire sheet as lossless PNG">
+            <i data-lucide="image" class="w-4 h-4 text-slate-500"></i>
+            <span>Export PNG</span>
+          </button>
+
+          <!-- Export JPEG -->
+          <button type="button" id="btn-export-jpeg" class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5" title="Export entire sheet as high-res JPEG">
+            <i data-lucide="file-image" class="w-4 h-4 text-slate-500"></i>
+            <span>Export JPEG</span>
+          </button>
+
+          <!-- Export PDF (Primary Action) -->
+          <button type="button" id="btn-export-pdf" class="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all flex items-center gap-2" title="Generate print-ready PDF at exact physical dimensions">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Export PDF (300 DPI)</span>
+          </button>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- MODAL: Dimension Specifications Guide -->
+  <dialog id="modal-specs" class="rounded-2xl p-0 max-w-xl w-full backdrop:bg-slate-900/50 shadow-2xl border border-slate-200">
+    <div class="p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Standard Passport & Visa Dimensions</h2>
+        </div>
+        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-600 rounded-md">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="text-xs text-slate-600 space-y-3 leading-relaxed">
+        <p>The table below summarizes official physical dimensions by country. Always verify latest rules with official consular services.</p>
+
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold">
+              <tr>
+                <th class="p-2.5">Country / Region</th>
+                <th class="p-2.5">Dimensions</th>
+                <th class="p-2.5">Head Size</th>
+                <th class="p-2.5">Background</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="p-2.5 font-medium">United States (Passport / Visa)</td>
+                <td class="p-2.5 font-mono text-indigo-700 font-semibold">50.8 × 50.8 mm (2 × 2 in)</td>
+                <td class="p-2.5">25 – 35 mm (50-69%)</td>
+                <td class="p-2.5">Plain White</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-medium">United Kingdom (Passport)</td>
+                <td class="p-2.5 font-mono text-indigo-700 font-semibold">35 × 45 mm</td>
+                <td class="p-2.5">29 – 34 mm</td>
+                <td class="p-2.5">Light Gray / Off-white</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-medium">Schengen Europe / France / Germany</td>
+                <td class="p-2.5 font-mono text-indigo-700 font-semibold">35 × 45 mm</td>
+                <td class="p-2.5">32 – 36 mm (70-80%)</td>
+                <td class="p-2.5">Light Gray / Neutral</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-medium">India (Passport & Visa)</td>
+                <td class="p-2.5 font-mono text-indigo-700 font-semibold">35 × 45 mm / 50 × 50 mm</td>
+                <td class="p-2.5">30 – 35 mm</td>
+                <td class="p-2.5">Plain White</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-medium">Australia / New Zealand</td>
+                <td class="p-2.5 font-mono text-indigo-700 font-semibold">35 × 45 mm</td>
+                <td class="p-2.5">32 – 36 mm</td>
+                <td class="p-2.5">Plain White / Neutral</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-medium">Canada (Passport)</td>
+                <td class="p-2.5 font-mono text-indigo-700 font-semibold">50 × 70 mm</td>
+                <td class="p-2.5">31 – 36 mm</td>
+                <td class="p-2.5">Plain White / Light</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex justify-end">
+        <button type="button" class="btn-close-modal px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">
+          Close Guide
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Print Safety & Calibration Guide -->
+  <dialog id="modal-print-guide" class="rounded-2xl p-0 max-w-lg w-full backdrop:bg-slate-900/50 shadow-2xl border border-slate-200">
+    <div class="p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Printing Calibration Checklist</h2>
+        </div>
+        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-600 rounded-md">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="text-xs text-slate-600 space-y-3 leading-relaxed">
+        <div class="p-3 bg-amber-50 text-amber-900 rounded-lg border border-amber-200 font-medium">
+          ⚠️ Common mistake: Most printer dialogs default to "Fit to Printable Area" which shrinks passport photos by 3% to 6%, making them non-compliant.
+        </div>
+
+        <ol class="list-decimal pl-4 space-y-2">
+          <li><strong>Scale Setting:</strong> Always choose <strong>100%</strong> or <strong>"Actual Size"</strong> in your browser or Adobe Acrobat print dialog.</li>
+          <li><strong>Paper Matching:</strong> Ensure the paper loaded in the tray matches your chosen sheet format (A4 or 4×6 photo paper).</li>
+          <li><strong>Paper Quality:</strong> Use glossy or matte photo paper (recommended 180–240 gsm) rather than standard thin copy paper.</li>
+          <li><strong>Ruler Verification:</strong> After printing, use a physical millimeter ruler to measure your printed photos. A 35×45mm photo must measure exactly 3.5cm wide by 4.5cm high.</li>
+        </ol>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex justify-end">
+        <button type="button" class="btn-close-modal px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">
+          Understood, Close
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Confirmation Dialog (Clear All) -->
+  <dialog id="modal-confirm-clear" class="rounded-2xl p-0 max-w-sm w-full backdrop:bg-slate-900/50 shadow-2xl border border-slate-200">
+    <div class="p-6 flex flex-col gap-4 text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h2 class="text-base font-bold text-slate-900">Clear All Photos?</h2>
+        <p class="text-xs text-slate-500 mt-1">This will remove all uploaded photos and reset your sheets. Memory and temporary URLs will be freed immediately.</p>
+      </div>
+      <div class="flex items-center justify-center gap-3 pt-2">
+        <button type="button" class="btn-close-modal flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">
+          Cancel
+        </button>
+        <button type="button" id="btn-confirm-clear-action" class="flex-1 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg">
+          Yes, Clear All
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Free trial / subscription (content built by access.js; inert unless the server feature is on) -->
+  <dialog id="modal-upgrade" class="rounded-2xl p-0 max-w-md w-full backdrop:bg-slate-900/50 shadow-2xl border border-slate-200">
+    <div class="p-5 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <h3 id="upgrade-title" class="text-base font-bold text-slate-900">Upgrade</h3>
+        <button type="button" id="btn-upgrade-close" class="p-1 text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Close">&times;</button>
+      </div>
+      <div id="upgrade-body"></div>
+      <p class="mt-4 text-[11px] text-slate-500">By paying you agree to the <a class="underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a class="underline" href="/refund" target="_blank" rel="noopener">Refund Policy</a>.</p>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Rename Person Dialog (Replaces window.prompt for sandboxed iframes) -->
+  <dialog id="modal-rename" class="rounded-2xl p-0 max-w-sm w-full backdrop:bg-slate-900/50 shadow-2xl border border-slate-200">
+    <form method="dialog" id="form-rename" class="p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
+            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+          </div>
+          <h3 class="text-sm font-bold text-slate-900">Rename Person</h3>
+        </div>
+        <button type="button" class="btn-close-modal p-1 text-slate-400 hover:text-slate-600 rounded">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-700 block mb-1.5">Person / Photo Label</label>
+        <input type="text" id="input-rename-person" maxlength="60" class="w-full text-xs border border-slate-300 rounded-lg p-2.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-900" placeholder="e.g. John Doe, Visa Photo" required />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" class="btn-close-modal px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">Cancel</button>
+        <button type="submit" id="btn-save-rename" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">Save Name</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: My Saved Default Preferences -->
+  <dialog id="modal-default-settings" class="rounded-2xl p-0 max-w-md w-full backdrop:bg-slate-900/50 shadow-2xl border border-slate-200">
+    <div class="p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+            <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">My Default Settings</h2>
+            <p class="text-[11px] text-slate-500 font-medium">Preserved &amp; auto-applied whenever you load or switch photos</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-600 rounded-md">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Current Saved Summary Card -->
+      <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5 space-y-2 text-xs">
+        <div class="flex items-center justify-between font-semibold text-indigo-950 border-b border-indigo-100 pb-1.5">
+          <span>Current Preserved Configuration</span>
+          <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Saved in Browser</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-slate-600 pt-0.5">
+          <div><span class="text-slate-400 block text-[10px] uppercase font-bold">Default Copies</span> <strong id="modal-default-copies" class="text-slate-800 font-mono">4</strong></div>
+          <div><span class="text-slate-400 block text-[10px] uppercase font-bold">Dimensions</span> <strong id="modal-default-preset" class="text-slate-800">35 × 45 mm</strong></div>
+          <div><span class="text-slate-400 block text-[10px] uppercase font-bold">Paper Size</span> <strong id="modal-default-paper" class="text-slate-800">A4 (Portrait)</strong></div>
+          <div><span class="text-slate-400 block text-[10px] uppercase font-bold">Border Style</span> <strong id="modal-default-border" class="text-slate-800">0.3 mm (Black)</strong></div>
+          <div><span class="text-slate-400 block text-[10px] uppercase font-bold">Sheet Margin</span> <strong id="modal-default-margin" class="text-slate-800 font-mono">10 mm</strong></div>
+          <div><span class="text-slate-400 block text-[10px] uppercase font-bold">Photo Spacing</span> <strong id="modal-default-spacing" class="text-slate-800 font-mono">3 mm</strong></div>
+        </div>
+      </div>
+
+      <!-- Auto-Preserve Option Toggle -->
+      <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs select-none">
+        <input type="checkbox" id="toggle-auto-preserve" checked class="mt-0.5 w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+        <div>
+          <span class="font-bold text-slate-800 block">Auto-Preserve settings as default</span>
+          <span class="text-[11px] text-slate-500 leading-snug block">When you tweak copies, preset sizes, borders, or margins, automatically update your saved defaults for all next photos.</span>
+        </div>
+      </label>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col gap-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-save-current-as-defaults-modal" class="flex-1 py-2 px-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>Save Current Settings as Default</span>
+          </button>
+          <button type="button" id="btn-apply-defaults-to-photo" class="py-2 px-3 bg-white border border-slate-300 hover:bg-slate-50 active:scale-95 text-slate-700 text-xs font-semibold rounded-lg transition-all cursor-pointer" title="Reset active photo to saved defaults">
+            Apply to Active Photo
+          </button>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <button type="button" id="btn-reset-factory-defaults" class="text-[11px] text-rose-600 hover:text-rose-800 font-medium cursor-pointer">
+            Reset to Standard Defaults
+          </button>
+          <button type="button" class="btn-close-modal px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Application Script (ES6+ Vanilla JavaScript) -->
+  <script src="app.js"></script>
+  <script src="ui.js"></script>
+  <script src="access.js"></script>
+</body>
+</html>
