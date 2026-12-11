@@ -103,87 +103,11 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans">
 
-  <!-- ========================================================================= -->
-  <!-- TOP GLOBAL HEADER                                                         -->
-  <!-- ========================================================================= -->
-  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 px-4 lg:px-8 py-3 flex items-center justify-between">
-    <div class="flex items-center space-x-3">
-      <a href="/" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl border border-slate-700 transition flex items-center gap-1.5 font-medium">
-        <i class="fa-solid fa-house text-[11px]"></i>
-        <span>Home</span>
-      </a>
-    </div>
-    <div class="flex items-center gap-2 sm:gap-3">
-      <button id="openAdminPortalBtn" class="hidden"></button>
-      <button id="openPricingBtn" class="hidden"></button>
-      <div id="authContainer" class="hidden">
-        <button id="headerLoginBtn"></button>
-        <div id="userProfilePill"><span id="userEmailDisplay"></span><button id="headerLogoutBtn"></button></div>
-      </div>
-      <span id="headerPlanBadge" class="hidden"></span>
-    </div>
-  </header>
-    <div class="flex items-center space-x-3">
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
-        <i class="fa-solid fa-layer-group text-lg"></i>
-      </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
-          PDF Precision Studio
-          <span id="headerPlanBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
-            Checking Status...
-          </span>
-        </h1>
-        <p class="text-xs text-slate-400 hidden sm:block">Automated Cloud Auth &bull; 100% Private Client-Side Processing</p>
-      </div>
-    </div>
+  
 
-    <!-- Quick User / Admin Controls -->
-    <div class="flex items-center gap-2 sm:gap-3">
-      <a href="/" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl border border-slate-700 transition flex items-center gap-1.5 font-medium" title="Back to Home">
-        <i class="fa-solid fa-house text-[11px]"></i>
-        <span>Home</span>
-      </a>
-      <!-- Admin Portal Trigger Button (Shown when admin logs in) -->
-      <button id="openAdminPortalBtn" class="hidden text-xs bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 px-3 py-1.5 rounded-xl border border-indigo-500/40 transition flex items-center gap-1.5 font-semibold">
-        <i class="fa-solid fa-shield-halved text-brand-400"></i>
-        <span>Admin Panel</span>
-      </button>
-
-      <!-- Pricing Plans Button -->
-      <button id="openPricingBtn" class="text-xs bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 text-amber-300 px-3 py-1.5 rounded-xl border border-amber-500/30 transition flex items-center gap-1.5">
-        <i class="fa-solid fa-crown text-amber-400"></i>
-        <span class="font-semibold">Plans</span>
-      </button>
-
-      <!-- User Account / Log In State -->
-      <div id="authContainer">
-        <!-- Log In Button (Shown when guest) -->
-        <button id="headerLoginBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl border border-slate-700 transition flex items-center gap-1.5 font-medium">
-          <i class="fa-solid fa-arrow-right-to-bracket"></i>
-          <span>Log In</span>
-        </button>
-
-        <!-- User Profile Pill (Shown when signed in) -->
-        <div id="userProfilePill" class="hidden items-center gap-2 bg-slate-800/80 border border-slate-700/80 rounded-xl px-2.5 py-1">
-          <div class="w-6 h-6 rounded-lg bg-indigo-600/30 text-indigo-300 flex items-center justify-center text-[10px] font-bold">
-            <i class="fa-solid fa-user"></i>
-          </div>
-          <span id="userEmailDisplay" class="text-xs text-slate-300 font-mono max-w-[130px] truncate">user@email.com</span>
-          <button id="headerLogoutBtn" class="text-slate-400 hover:text-rose-400 text-xs ml-1 transition" title="Log Out">
-            <i class="fa-solid fa-power-off"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- ========================================================================= -->
-  <!-- MAIN WORKSPACE                                                            -->
-  <!-- ========================================================================= -->
-  <main class="flex-1 flex flex-col overflow-hidden max-w-7xl w-full mx-auto p-3 sm:p-5">
+  <main id="app-shell" class="app-shell">
     
     <!-- TRIAL / EXPIRATION NOTICE BANNER -->
     <div id="statusNoticeBanner" class="hidden mb-3 text-xs p-3 rounded-2xl flex items-center justify-between gap-3 shadow-lg">
