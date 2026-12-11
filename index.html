@@ -7,9 +7,12 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/theme.css" />
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 </head>
-<body>
-  <nav class="glass-nav sticky top-0 z-50">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans">
+  <nav class="glass-nav sticky top-0 z-50 bg-white/70 backdrop-blur-md border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
       <a href="/" class="flex items-center gap-2 font-bold text-xl">
         <div class="w-8 h-8 bg-indigo-600 rounded-lg text-white flex items-center justify-center text-xs">CM</div>
@@ -20,34 +23,88 @@
         <a href="#services" class="hover:text-indigo-600">Services</a>
         <a href="contact.html" class="hover:text-indigo-600">Support</a>
       </div>
-      <a href="admin.html" class="bg-slate-900 text-white px-5 py-2 rounded-full text-sm font-semibold hover:bg-slate-800 transition">Owner Login</a>
+      <div id="authNavContainer">
+        <a href="login.html" id="authButton" class="bg-indigo-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">Client Portal</a>
+      </div>
     </div>
   </nav>
 
-  <main class="max-w-7xl mx-auto px-6 py-16">
+  <main class="max-w-7xl mx-auto px-6 py-16 flex-1 w-full">
     <section class="text-center mb-20">
-      <h1 class="text-6xl font-bold tracking-tight mb-6">Digital Services, Simplified.</h1>
-      <p class="text-xl text-slate-500 max-w-2xl mx-auto">One hub for all your digital needs.</p>
+      <h1 class="text-5xl md:text-6xl font-bold tracking-tight mb-6">Digital Services, Simplified.</h1>
+      <p class="text-xl text-slate-500 max-w-2xl mx-auto">One secure hub for all your digital document and identity needs.</p>
     </section>
 
     <section id="services" class="grid md:grid-cols-4 gap-6">
-      <a href="pdf-cropper.html" class="card-minimal p-8 flex flex-col items-center text-center">
+      <a href="pdf-cropper.html" class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col items-center text-center">
         <div class="text-4xl mb-4">📄</div>
-        <h3 class="font-bold">PDF Cropper</h3>
+        <h3 class="font-bold text-lg">PDF Cropper</h3>
+        <p class="text-xs text-slate-500 mt-2">Precision section cropping &amp; Aadhaar tools</p>
       </a>
-      <a href="passport-photo.html" class="card-minimal p-8 flex flex-col items-center text-center">
+      <a href="passport-photo.html" class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col items-center text-center">
         <div class="text-4xl mb-4">📸</div>
-        <h3 class="font-bold">Passport Maker</h3>
+        <h3 class="font-bold text-lg">Passport Maker</h3>
+        <p class="text-xs text-slate-500 mt-2">Studio-grade photo sheets &amp; 300 DPI export</p>
       </a>
-      <div class="card-minimal p-8 flex flex-col items-center text-center opacity-60">
+      <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm opacity-60 flex flex-col items-center text-center">
         <div class="text-4xl mb-4">🆔</div>
-        <h3 class="font-bold">Govt IDs</h3>
+        <h3 class="font-bold text-lg">Govt IDs</h3>
+        <p class="text-xs text-slate-500 mt-2">Coming soon</p>
       </div>
-      <div class="card-minimal p-8 flex flex-col items-center text-center opacity-60">
+      <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm opacity-60 flex flex-col items-center text-center">
         <div class="text-4xl mb-4">💳</div>
-        <h3 class="font-bold">Banking</h3>
+        <h3 class="font-bold text-lg">Banking</h3>
+        <p class="text-xs text-slate-500 mt-2">Coming soon</p>
       </div>
     </section>
   </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-7xl mx-auto px-6 py-8 text-sm text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4">
+      <p>&copy; 2026 CSCMagic. All Rights Reserved.</p>
+      <div class="flex gap-6">
+        <a href="privacy.html" class="hover:text-indigo-600">Privacy Policy</a>
+        <a href="terms.html" class="hover:text-indigo-600">Terms of Use</a>
+        <a href="refund.html" class="hover:text-indigo-600">Refunds</a>
+        <a href="contact.html" class="hover:text-indigo-600">Contact Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBePC_H8dSo25IjLh2loNN0iiuRlhnmPic",
+      authDomain: "pdf-precision-studio.firebaseapp.com",
+      projectId: "pdf-precision-studio",
+      storageBucket: "pdf-precision-studio.firebasestorage.app",
+      messagingSenderId: "689626989813",
+      appId: "1:689626989813:web:22c697dcb15d3e2fe7f1bc"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    const authNavContainer = document.getElementById('authNavContainer');
+
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        // Logged in: show Profile button & Logout
+        authNavContainer.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">${user.email}</span>
+            <button id="logoutBtn" class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 px-3 py-1.5 rounded-full border border-rose-200 transition cursor-pointer">Sign Out</button>
+          </div>
+        `;
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+          await auth.signOut();
+          window.location.reload();
+        });
+      } else {
+        // Logged out: show Client Portal button linking to login
+        authNavContainer.innerHTML = `
+          <a href="login.html" class="bg-indigo-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">Client Portal</a>
+        `;
+      }
+    });
+  </script>
 </body>
 </html>
